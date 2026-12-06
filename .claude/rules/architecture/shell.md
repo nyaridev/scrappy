@@ -11,7 +11,9 @@ paths:
   `generate_handler!`. Nothing else. The single-instance plugin comes first, so a second start only brings the
   window forward.
 - `window.rs` builds the main window with the frame `scrappy_core::app::window_frame()` picks (ADR-0011). Windows
-  come from Rust, not `tauri.conf.json`.
+  come from Rust, not `tauri.conf.json`. Hide the main window with `window::hide` and show it with
+  `window::bring_forward`: they hide and show its webview too. A bare `window.hide()` leaves WebView2 drawing the page
+  as if it were on screen.
 - `events.rs` turns core's job reports into the `job-progress` and `job-finished` events, and the library watcher's
   calls into `library-changed`.
 - `autostart.rs` turns starting with the system on or off from the preference (ADR-0036); `update.rs` checks for,

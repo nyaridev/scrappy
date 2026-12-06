@@ -48,6 +48,6 @@ pub fn on_window_event(window: &Window, event: &WindowEvent) {
         && closes_to_tray(window.app_handle())
     {
         api.prevent_close();
-        let _ = window.hide();
+        window::hide(window.app_handle());
     }
 }
