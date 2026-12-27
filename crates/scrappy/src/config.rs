@@ -19,6 +19,8 @@ pub const ID: &str = match option_env!("SCRAPPY_TEST_ID") {
 pub const INSTALLED: bool = cfg!(feature = "installed");
 /// The argument the system starts Scrappy with: open out of the way.
 pub const MINIMIZED: &str = "--minimized";
+/// Set by Rune in a copy that takes over from another; it waits for that one, this process id, to end.
+pub const RELAUNCHED: &str = "RUNE_RELAUNCH_AFTER";
 /// Ends the copy that's running, for `start-dev.bat`.
 pub const QUIT: &str = "--quit";
 /// Keeps everything in another folder, for tests: `--data-dir C:/path/to/folder`.
@@ -88,9 +90,10 @@ pub fn instance() -> String {
     own().map_or_else(|| ID.into(), |own| format!("{ID}.{own}"))
 }
 
-/// Whether the system started this run, at sign-in.
+/// Whether the system started this run, at sign-in. A start after an update passes the same arguments on, but the user
+/// asked for that one: Rune names the run before it in this variable.
 pub fn at_sign_in() -> bool {
-    has(MINIMIZED)
+    has(MINIMIZED) && env::var_os(RELAUNCHED).is_none()
 }
 
 /// Whether these arguments ask the running copy to quit.

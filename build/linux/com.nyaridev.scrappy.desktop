@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Scrappy
+Comment=Downloads videos and images from any site
+Exec=scrappy
+Icon=com.nyaridev.scrappy
+Categories=Utility;
+StartupWMClass=com.nyaridev.scrappy
+Terminal=false

@@ -1,7 +1,8 @@
-# Release: on a version tag, builds the signed installers and the updater's latest.json into a draft GitHub release,
-# and attaches the extension's zips (ADR-0014, ADR-0037). Push a tag like v0.2.0 to run it; publish the draft for the
-# app's updater to see it. Needs the TAURI_SIGNING_PRIVATE_KEY secret (and TAURI_SIGNING_PRIVATE_KEY_PASSWORD only for a
-# key with a password; Scrappy's has none).
+# Release: on a version tag, builds the installers for Windows, macOS and Linux and the extension's zips, signs what
+# Scrappy updates from, and puts it all in a draft GitHub release (ADR-0014, ADR-0044). Push a tag like v0.2.0 to run it;
+# publish the draft for the app's updater to see it. Needs the TAURI_SIGNING_PRIVATE_KEY secret
+# (TAURI_SIGNING_PRIVATE_KEY_PASSWORD only for a key with a password; Scrappy's has none): the key every version so far
+# was signed with, named after the tool that made it.
 name: Release
 
 on:
@@ -9,28 +10,13 @@ on:
     tags: ["v*"]
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  app:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: windows-latest
-            args: --bundles nsis
-          - os: macos-latest
-            args: --target universal-apple-darwin --bundles app,dmg
-          - os: ubuntu-22.04
-            args: --bundles appimage,deb
-    runs-on: ${{ matrix.os }}
+  windows:
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v5
-      - name: Linux libraries
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libdbus-1-dev libxdo-dev patchelf file pkg-config
       - uses: pnpm/action-setup@v4
         with:
           version: 11
@@ -38,42 +24,80 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
-      - uses: dtolnay/rust-toolchain@stable
+      - run: rustup toolchain install
+      - run: .\build.bat
+      - uses: actions/upload-artifact@v4
         with:
-          targets: ${{ runner.os == 'macOS' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
-      - uses: Swatinem/rust-cache@v2
-      - run: pnpm install --frozen-lockfile
-      # A release without the updater's public key would ship updates nobody can check.
-      - name: Updater key is set
-        shell: bash
-        run: node -e "if (!require('./src-tauri/tauri.conf.json').plugins.updater.pubkey) { console.error('Set plugins.updater.pubkey in src-tauri/tauri.conf.json (ADR-0037).'); process.exit(1) }"
-      - uses: tauri-apps/tauri-action@v0
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        with:
-          tagName: ${{ github.ref_name }}
-          releaseName: Scrappy ${{ github.ref_name }}
-          releaseDraft: true
-          args: ${{ matrix.args }} --config src-tauri/tauri.release.conf.json --config src-tauri/tauri.updater.conf.json
+          name: windows
+          if-no-files-found: error
+          path: release/*
 
-  extension:
-    needs: app
-    runs-on: ubuntu-24.04
+  macos:
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v5
-      - uses: pnpm/action-setup@v4
+      - run: rustup toolchain install
+      - run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - run: >
+          cargo build --locked --release -p scrappy -p scrappy-host --features scrappy/installed
+          --target aarch64-apple-darwin --target x86_64-apple-darwin
+      - run: sh scripts/package-mac.sh
+      - uses: actions/upload-artifact@v4
         with:
-          version: 11
+          name: macos
+          if-no-files-found: error
+          path: release/*
+
+  linux:
+    # The oldest Ubuntu GitHub has: a program built on it runs on newer systems, not the other way round.
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup toolchain install
+      - run: >
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends
+          libdbus-1-dev libwayland-dev libxkbcommon-dev pkg-config
+      - run: cargo build --locked --release -p scrappy -p scrappy-host --features scrappy/installed
+      # The tool and the starter it puts in every AppImage, each held to the hash of the version that was looked at.
+      - name: Get appimagetool
+        run: |
+          mkdir -p target/tools && cd target/tools
+          from=https://github.com/AppImage
+          curl -fsSLO "$from/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage"
+          curl -fsSLO "$from/type2-runtime/releases/download/20251108/runtime-x86_64"
+          sha256sum -c - <<'END'
+          ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0  appimagetool-x86_64.AppImage
+          2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d  runtime-x86_64
+          END
+          chmod +x appimagetool-x86_64.AppImage
+      - run: sh scripts/package-linux.sh target/tools/appimagetool-x86_64.AppImage target/tools/runtime-x86_64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          if-no-files-found: error
+          path: release/*
+
+  # Apart from the builds, so the key never meets a dependency's code.
+  publish:
+    needs: [windows, macos, linux]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
           node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm -C extension zip
-      - run: pnpm -C extension zip:firefox
-      - name: Attach to the release
+      - uses: actions/download-artifact@v5
+        with:
+          path: release
+          merge-multiple: true
+      - name: The tag is Cargo.toml's version
+        run: grep -qx "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml
+      - run: node scripts/sign-release.mjs release
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release upload "${{ github.ref_name }}" extension/.output/*.zip --clobber
+          SIGNING_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+      - run: gh release create "$GITHUB_REF_NAME" release/* --draft --verify-tag --title "$GITHUB_REF_NAME" --notes ""
+        env:
+          GH_TOKEN: ${{ github.token }}

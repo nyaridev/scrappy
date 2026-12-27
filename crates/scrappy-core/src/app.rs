@@ -11,9 +11,15 @@ use crate::{dedupe, media, net};
 // ── Constants ─────────────────────────────
 /// The User-Agent for Scrappy's own requests: it names the app and nothing about the user (ADR-0005).
 pub const USER_AGENT: &str = concat!("Scrappy/", env!("CARGO_PKG_VERSION"));
-/// Where the Windows installer leaves its "Start Scrappy with Windows" box: `src-tauri/windows/hooks.nsh` writes it.
+/// Where the Windows installer leaves its "Start Scrappy with Windows" box, under the app's id (`build/installer.nsi`).
 #[cfg(windows)]
-const INSTALLER_CHOICE: (&str, &str) = (r"Software\com.nyaridev.scrappy", "StartWithSystem");
+const INSTALLER_CHOICE: &str = "StartWithSystem";
+/// The id a build for trying the installer takes, to stay apart from the user's own copy.
+#[cfg(windows)]
+const ID: &str = match option_env!("SCRAPPY_TEST_ID") {
+    Some(id) => id,
+    None => "com.nyaridev.scrappy",
+};
 
 // ── Types ─────────────────────────────────
 /// The running version and platform, shown in Settings → About.
@@ -117,9 +123,9 @@ pub fn take_installer_choice() -> Option<bool> {
         use winreg::RegKey;
         use winreg::enums::{HKEY_CURRENT_USER, KEY_READ, KEY_WRITE};
         let user = RegKey::predef(HKEY_CURRENT_USER);
-        let key = user.open_subkey_with_flags(INSTALLER_CHOICE.0, KEY_READ | KEY_WRITE).ok()?;
-        let chosen: u32 = key.get_value(INSTALLER_CHOICE.1).ok()?;
-        let _ = key.delete_value(INSTALLER_CHOICE.1);
+        let key = user.open_subkey_with_flags(format!(r"Software\{ID}"), KEY_READ | KEY_WRITE).ok()?;
+        let chosen: u32 = key.get_value(INSTALLER_CHOICE).ok()?;
+        let _ = key.delete_value(INSTALLER_CHOICE);
         Some(chosen != 0)
     }
     #[cfg(not(windows))]

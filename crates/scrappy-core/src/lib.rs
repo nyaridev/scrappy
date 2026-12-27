@@ -14,4 +14,5 @@ pub mod media;
 pub mod net;
 pub mod settings;
 pub mod tools;
+pub mod update;
 pub mod vault;

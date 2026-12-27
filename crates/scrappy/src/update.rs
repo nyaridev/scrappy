@@ -1,32 +1,74 @@
-//! Update: what Scrappy's own updater says (ADR-0037, ADR-0044), as a strip under the header once a newer version is out,
-//! and as a line in Settings.
+//! Update: Scrappy's own updates (ADR-0037, ADR-0044). It looks for one after the start and every 6 hours while "Check for
+//! updates" is on, and when the user asks; it installs only on the user's click. A strip under the header offers the newer
+//! version, and Settings says where updates stand.
 
 // ── Imports ───────────────────────────────
+use std::path::PathBuf;
+use std::process::Command;
+use std::sync::Arc;
+use std::time::Duration;
+
 use iro_ui::paint::{font, ink};
 use iro_ui::rune::{El, col, row, text};
 use iro_ui::style::Look;
 use iro_ui::{BannerTone, Button, ProgressBar, Size, Variant};
 use scrappy_core::app::{UpdateStatus, UpdateStep};
+use scrappy_core::update::{self, After, Release, Way};
 
 use crate::app::App;
-use crate::format;
+use crate::backend::Services;
 use crate::shell::Notice;
 use crate::theme::{color, px};
+use crate::{config, format};
+
+// ── Constants ─────────────────────────────
+/// The first look waits for the window and the tools to settle.
+const FIRST: Duration = Duration::from_secs(10);
+const EVERY: Duration = Duration::from_secs(6 * 60 * 60);
 
 // ── Types ─────────────────────────────────
 pub struct State {
     pub status: UpdateStatus,
+    /// How this copy was installed; `None` for one that can't update.
+    way: Option<Way>,
+    /// The newer version, once a check found one.
+    release: Option<Release>,
     /// The version left for later: its strip stays away until the next start, or a still newer one.
     hidden: Option<String>,
 }
 
 impl Default for State {
     fn default() -> State {
-        State { status: UpdateStatus::new(false), hidden: None }
+        State { status: UpdateStatus::new(false), way: None, release: None, hidden: None }
     }
 }
 
 // ── Private helpers ───────────────────────
+/// Where a downloaded version waits, in the app's own folder.
+fn folder(services: &Services) -> PathBuf {
+    services.folders.data.join("update")
+}
+
+/// Looks for a newer version in `wait`, then every 6 hours.
+fn look_in(s: &App, wait: Duration) {
+    s.backend.after(wait, |s, _| {
+        if s.settings.preferences.check_updates {
+            check(s);
+        }
+        look_in(s, EVERY);
+    });
+}
+
+/// What this copy does now that the new one is in place: whether it starts again by itself, or only quits.
+fn leave(after: After) -> Result<bool, String> {
+    if let After::Start(program) = &after {
+        // It waits for this copy to end, as one started by Rune does.
+        let next = Command::new(program).env(config::RELAUNCHED, std::process::id().to_string()).spawn();
+        next.map_err(|error| format!("The update is installed, but Scrappy didn't start again: {error}"))?;
+    }
+    Ok(after == After::Relaunch)
+}
+
 fn busy(status: &UpdateStatus) -> bool {
     matches!(status.step, Some(UpdateStep::Downloading | UpdateStep::Installing))
 }
@@ -63,11 +105,68 @@ pub fn standing(s: &App) -> (String, bool) {
     (said, false)
 }
 
-/// Asks GitHub whether there's a newer version.
-pub fn check(_: &mut App) {}
+/// Lets an installed copy update, and starts looking for one.
+pub fn start(s: &mut App) {
+    s.update.way = Way::find().filter(|_| config::INSTALLED);
+    s.update.status.can_update = s.update.way.is_some();
+    if s.update.way.is_none() {
+        return;
+    }
+    s.backend.run(|services| update::clean(&folder(services)), |_, (), _| {});
+    look_in(s, FIRST);
+}
 
-/// Downloads the newer version, installs it and restarts.
-pub fn install(_: &mut App) {}
+/// Asks GitHub whether there's a newer version, unless the updater is busy.
+pub fn check(s: &mut App) {
+    let Some(way) = s.update.way.clone().filter(|_| s.update.status.step.is_none()) else { return };
+    (s.update.status.step, s.update.status.error) = (Some(UpdateStep::Checking), None);
+    s.backend.ask(
+        move |_| async move { update::check(env!("CARGO_PKG_VERSION"), &way).await },
+        |s, found, _| {
+            let status = &mut s.update.status;
+            status.step = None;
+            match found {
+                Ok(release) => {
+                    status.checked_at = Some(format::now());
+                    status.latest = release.as_ref().map(|release| release.version.clone());
+                    s.update.release = release;
+                }
+                Err(why) => status.error = Some(why),
+            }
+        },
+    );
+}
+
+/// Downloads the newer version, puts it in place of this one and restarts.
+pub fn install(s: &mut App) {
+    let state = &mut s.update;
+    let (Some(way), Some(release), None) = (state.way.clone(), state.release.clone(), state.status.step) else {
+        return;
+    };
+    let Some(window) = s.backend.window() else { return };
+    (state.status.step, state.status.progress) = (Some(UpdateStep::Downloading), Some(0.0));
+    state.status.error = None;
+    let work = move |services: Arc<Services>| async move {
+        let (shown, mut told) = (window.clone(), 0);
+        let report = move |done: f64| {
+            // Chunks come by the thousand; one report a percent is enough.
+            let percent = (done * 100.0) as u32;
+            if percent > told {
+                told = percent;
+                shown.update(move |s, _| s.update.status.progress = Some(f64::from(percent) / 100.0));
+            }
+        };
+        let file = update::download(&release, &way, &folder(&services), report).await?;
+        window.update(|s, _| s.update.status.step = Some(UpdateStep::Installing));
+        let installed = tokio::task::spawn_blocking(move || update::install(&file, &way)).await;
+        installed.map_err(|error| error.to_string())?
+    };
+    s.backend.ask(work, |s, installed, tx| match installed.and_then(leave) {
+        Ok(true) => tx.relaunch(),
+        Ok(false) => tx.quit(),
+        Err(why) => (s.update.status.step, s.update.status.progress, s.update.status.error) = (None, None, Some(why)),
+    });
+}
 
 /// The strip; nothing until a newer version is out, or after Later.
 pub fn strip(s: &App, look: &Look) -> Option<El> {

@@ -207,6 +207,15 @@ impl Backend {
         });
     }
 
+    /// Runs `done` in `wait`, also while the window is closed.
+    pub fn after(&self, wait: Duration, done: impl FnOnce(&mut App, &mut Tx) + Send + 'static) {
+        let Some(Live { window, .. }) = self.0.clone() else { return };
+        runtime().spawn(async move {
+            tokio::time::sleep(wait).await;
+            window.update(done);
+        });
+    }
+
     /// Runs `work` after every save asked for before it, then `done`. Says whether there's anything to save to.
     pub fn save<T: Send + 'static>(
         &self,

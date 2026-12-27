@@ -15,7 +15,9 @@ const LINES = [
   [["sizes", "node scripts/check-size.mjs"]],
   [["format", "cargo fmt --all --check"]],
   [["extension types", "pnpm -C extension compile"]],
+  [["extension tests", "pnpm exec vitest run --dir extension"]],
   [["biome", "pnpm exec biome check ."]],
+  [["signing", "node --test scripts/test-sign-release.mjs"]],
   [
     ["lint", `cargo clippy --workspace --all-targets ${CARGO.join(" ")} -- -D warnings`],
     ["installed build", `cargo clippy -p scrappy --features installed ${CARGO.join(" ")} -- -D warnings`],

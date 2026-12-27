@@ -107,7 +107,7 @@ the base; `tools` → `media` → `grab`/`crawl`/`hunt` build on them; `vault` a
 | M21 | Gallery natively: tiles, folders, duplicates | done |
 | M22 | Viewer and player natively | done |
 | M23 | Settings, first-run setup and the update strip natively | done |
-| M24 | Installers and updates, from 1.0.3 on | planned |
+| M24 | Installers and updates, from 1.0.3 on | done |
 | M25 | Tauri and React out: docs, rules, CI | planned |
 | M26 | Measured improvement pass | planned |
 

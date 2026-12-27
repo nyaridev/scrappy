@@ -35,7 +35,9 @@ Nari's Workstation app moved to it first.
   every version. Core's `update` module does what Tauri's plugin did: check, download, verify, replace. It never runs a
   file whose signature or signed version is wrong.
 - **The Windows installer is our own NSIS script,** which takes the arguments Tauri's updater passes (`/P /R /UPDATE
-  /ARGS`) and Tauri's place in the registry. macOS and Linux packages come from `rune bundle`.
+  /ARGS`) and Tauri's place in the registry. macOS and Linux packages
+  come from two scripts of our own (`scripts/package-mac.sh`, `package-linux.sh`): `rune bundle` can only put
+  `scrappy-host` in another folder than the app, and the browsers an earlier version connected look for it beside it.
 - **Scenes in place of the browser preview:** the window on made-up data, drawn to a picture without a window, in tests
   and for agents. `--data-dir <folder>` runs the real app on data of its own, with its own socket, single copy and a
   vault that never opens the keychain.

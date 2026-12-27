@@ -166,6 +166,7 @@ impl App {
         );
         downloads::load(self);
         tools::read(self);
+        update::start(self);
         self.backend.run(
             |services| start::restore(&services.settings),
             |s, changed, _| {

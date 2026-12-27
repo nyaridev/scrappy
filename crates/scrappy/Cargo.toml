@@ -18,11 +18,5 @@ scrappy-core.workspace = true
 tokio = { version = "1.54.1", features = ["rt-multi-thread", "sync", "time"] }
 tracing = "0.1.44"
 
-# What `rune bundle` calls the Mac and Linux packages (.github/workflows/release.yml).
-[package.metadata.rune.bundle]
-name = "Scrappy"
-id = "com.nyaridev.scrappy"
-copyright = "Copyright © 2026 nyaridev"
-
 [build-dependencies]
 rune-update = { workspace = true, features = ["win-resources"] }
