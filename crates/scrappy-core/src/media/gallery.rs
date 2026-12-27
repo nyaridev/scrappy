@@ -61,8 +61,14 @@ pub(super) struct GalleryOrder {
 // ── Private helpers ───────────────────────
 /// The account a file came from, under the names gallery-dl's sites use.
 fn user_of(fields: &Value) -> Option<String> {
-    let paths: [&[&str]; 6] =
-        [&["author", "handle"], &["author", "name"], &["user", "name"], &["username"], &["owner", "username"], &["uploader"]];
+    let paths: [&[&str]; 6] = [
+        &["author", "handle"],
+        &["author", "name"],
+        &["user", "name"],
+        &["username"],
+        &["owner", "username"],
+        &["uploader"],
+    ];
     paths.iter().find_map(|path| {
         let value = path.iter().try_fold(fields, |value, key| value.get(key))?;
         value.as_str().map(str::to_string).or_else(|| value.as_u64().map(|n| n.to_string()))
@@ -71,7 +77,8 @@ fn user_of(fields: &Value) -> Option<String> {
 
 /// Reads `-J` output: the files, or the error gallery-dl reported.
 fn parse_listing(json: &str) -> Result<Listing, String> {
-    let messages: Vec<Value> = serde_json::from_str(json).map_err(|_| "gallery-dl's answer couldn't be read.".to_string())?;
+    let messages: Vec<Value> =
+        serde_json::from_str(json).map_err(|_| "gallery-dl's answer couldn't be read.".to_string())?;
     let mut listing =
         Listing { site: None, user: None, count: 0, more: false, items: Vec::new(), preview: None, video: None };
     for message in &messages {
@@ -234,7 +241,8 @@ mod tests {
 
     #[test]
     fn passes_on_gallery_dls_error() {
-        let json = r#"[[-1, {"error": "AuthRequired", "message": "authenticated cookies needed to access this timeline"}]]"#;
+        let json =
+            r#"[[-1, {"error": "AuthRequired", "message": "authenticated cookies needed to access this timeline"}]]"#;
         assert_eq!(parse_listing(json).unwrap_err(), "authenticated cookies needed to access this timeline");
     }
 

@@ -16,8 +16,10 @@ const HIDDEN: &str = "[redacted]";
 
 /// Header values that carry a session: everything after the colon is hidden.
 static SECRET_HEADERS: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?i)\b((?:set-)?cookie|authorization|proxy-authorization|x-csrf-token|x-auth-token)(\s*[:=]\s*)[^\r\n]+")
-        .expect("valid regex")
+    Regex::new(
+        r"(?i)\b((?:set-)?cookie|authorization|proxy-authorization|x-csrf-token|x-auth-token)(\s*[:=]\s*)[^\r\n]+",
+    )
+    .expect("valid regex")
 });
 
 /// Query and form values whose names say they're secret: `?token=…`, `&sig=…`, `password=…`.
@@ -29,8 +31,7 @@ static SECRET_PARAMS: LazyLock<Regex> = LazyLock::new(|| {
 /// A line of a Netscape cookies file (domain, flags, path, secure, expiry, name, value, tab-separated): the name and
 /// value are hidden.
 static COOKIE_LINES: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?m)^([^\t\r\n]+\t(?:TRUE|FALSE)\t[^\t\r\n]*\t(?:TRUE|FALSE)\t-?\d+)\t[^\r\n]*")
-        .expect("valid regex")
+    Regex::new(r"(?m)^([^\t\r\n]+\t(?:TRUE|FALSE)\t[^\t\r\n]*\t(?:TRUE|FALSE)\t-?\d+)\t[^\r\n]*").expect("valid regex")
 });
 
 static EMAILS: LazyLock<Regex> =

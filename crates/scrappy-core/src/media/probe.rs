@@ -14,8 +14,8 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::engine;
-use crate::net;
 use crate::library::template::Fields;
+use crate::net;
 use crate::tools::Toolbox;
 use crate::vault::{self, CookieFile};
 
@@ -275,7 +275,8 @@ impl Info {
             heights = PLAYLIST_HEIGHTS.to_vec();
         }
         // A channel's first entries are its sections' first videos.
-        let videos = self.entries.iter().flat_map(|e| if e.is_section() { e.entries.iter().collect() } else { vec![e] });
+        let videos =
+            self.entries.iter().flat_map(|e| if e.is_section() { e.entries.iter().collect() } else { vec![e] });
         let items = videos.take(PREVIEW_ITEMS).filter_map(|e| e.title.clone().or_else(|| e.id.clone()));
         Probe {
             url: url.to_string(),
@@ -321,7 +322,8 @@ impl Info {
 
     /// Each listed video's link with its thumbnail's, sections' videos included.
     pub(super) fn previews(&self) -> Vec<(String, String)> {
-        let videos = self.entries.iter().flat_map(|e| if e.is_section() { e.entries.iter().collect() } else { vec![e] });
+        let videos =
+            self.entries.iter().flat_map(|e| if e.is_section() { e.entries.iter().collect() } else { vec![e] });
         videos
             .filter_map(|entry| {
                 let picture = small_thumbnail(&entry.thumbnails).map(|t| t.url.clone()).or(entry.thumbnail.clone());
@@ -489,7 +491,10 @@ mod tests {
         let sections: Vec<_> = probe.sections.iter().map(|s| (s.title.as_str(), s.count, s.url.as_str())).collect();
         assert_eq!(
             sections,
-            [("Videos", 2, "https://www.youtube.com/@GDULA7/videos"), ("Shorts", 1, "https://www.youtube.com/@GDULA7/shorts")]
+            [
+                ("Videos", 2, "https://www.youtube.com/@GDULA7/videos"),
+                ("Shorts", 1, "https://www.youtube.com/@GDULA7/shorts")
+            ]
         );
 
         let videos = &probe.sections[0].entries;

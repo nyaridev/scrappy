@@ -66,8 +66,7 @@ pub fn local_path(url: &Url, host: &str, page: bool) -> PathBuf {
         path.push(HOSTS);
         path.push(sanitize(&url.port().map_or_else(|| own.to_string(), |port| format!("{own}_{port}"))));
     }
-    let segments: Vec<String> =
-        url.path_segments().map(|s| s.map(decode).collect()).unwrap_or_default();
+    let segments: Vec<String> = url.path_segments().map(|s| s.map(decode).collect()).unwrap_or_default();
     let (folders, last) = match segments.split_last() {
         Some((last, folders)) => (folders, last.as_str()),
         None => (&[][..], ""),

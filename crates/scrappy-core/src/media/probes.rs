@@ -67,7 +67,8 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 /// who aren't signed in and answered "not found".
 pub(super) fn classify(url: &str, message: String, tried: bool) -> SendError {
     let lower = message.to_lowercase();
-    let hidden = route::hides_without_sign_in(url) && (lower.contains("not found") || lower.contains("could not be found"));
+    let hidden =
+        route::hides_without_sign_in(url) && (lower.contains("not found") || lower.contains("could not be found"));
     match vault::site_of(url) {
         Some(site) if hidden || engine::needs_login(&message) => SendError::NeedsLogin { site, tried },
         _ => SendError::Failed(message),
@@ -324,7 +325,12 @@ impl Probes {
     }
 
     /// gallery-dl's listing of `url`, as a probe with no JSON for yt-dlp.
-    async fn ask_gallery_dl(&self, url: &str, file: Option<&CookieFile>, tried: bool) -> Result<(String, Probe), SendError> {
+    async fn ask_gallery_dl(
+        &self,
+        url: &str,
+        file: Option<&CookieFile>,
+        tried: bool,
+    ) -> Result<(String, Probe), SendError> {
         let listing = gallery::list(&self.toolbox, url, file).await.map_err(|message| classify(url, message, tried))?;
         if listing.count == 0 {
             return Err(SendError::Failed("There's nothing to download here.".into()));

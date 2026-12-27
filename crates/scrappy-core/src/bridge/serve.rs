@@ -209,8 +209,8 @@ mod tests {
     use crate::settings::Store;
     use crate::tools::Toolbox;
     use crate::vault::{KeySource, Vault};
-    use interprocess::local_socket::tokio::{Stream, prelude::*};
     use interprocess::local_socket::GenericNamespaced;
+    use interprocess::local_socket::tokio::{Stream, prelude::*};
     use std::sync::Arc;
     use std::time::Duration;
 

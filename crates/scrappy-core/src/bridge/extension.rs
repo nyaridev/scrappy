@@ -98,7 +98,8 @@ pub async fn fetch_extension(data: &Path, version: &str) -> Result<PathBuf, Stri
     let text = response.error_for_status().map_err(failed)?.text().await.map_err(failed)?;
     let release: Release = serde_json::from_str(&text).map_err(|e| format!("Can't read the release: {e}"))?;
     let asset = pick(release.assets, version)?;
-    let bytes = client.get(&asset.browser_download_url).send().await.and_then(|r| r.error_for_status()).map_err(failed)?;
+    let bytes =
+        client.get(&asset.browser_download_url).send().await.and_then(|r| r.error_for_status()).map_err(failed)?;
     let bytes = bytes.bytes().await.map_err(failed)?;
     if bytes.len() > MAX_BYTES {
         return Err("The download is too large to be the extension.".into());

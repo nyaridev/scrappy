@@ -45,9 +45,8 @@ pub(super) fn route(url: &str) -> Engine {
     if VIDEO_FIRST.iter().any(|(name, part)| *name == site && parsed.path().contains(part)) {
         return Engine::YtDlpThenGalleryDl;
     }
-    let gallery = GALLERY_SITES
-        .iter()
-        .any(|(name, path)| *name == site && path.is_none_or(|part| parsed.path().contains(part)));
+    let gallery =
+        GALLERY_SITES.iter().any(|(name, path)| *name == site && path.is_none_or(|part| parsed.path().contains(part)));
     if gallery { Engine::GalleryDl } else { Engine::YtDlp }
 }
 

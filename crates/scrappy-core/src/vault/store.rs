@@ -112,8 +112,9 @@ fn decrypt(key: &Key, bytes: &[u8]) -> Result<Contents, String> {
 fn encrypt(key: &Key, contents: &Contents) -> Result<Vec<u8>, String> {
     let plain = serde_json::to_vec(contents).map_err(|e| format!("Can't save the sign-ins: {e}"))?;
     let nonce = ChaCha20Poly1305::generate_nonce(&mut OsRng);
-    let sealed =
-        ChaCha20Poly1305::new(key).encrypt(&nonce, plain.as_slice()).map_err(|_| "Can't save the sign-ins.".to_string())?;
+    let sealed = ChaCha20Poly1305::new(key)
+        .encrypt(&nonce, plain.as_slice())
+        .map_err(|_| "Can't save the sign-ins.".to_string())?;
     Ok([MAGIC.as_slice(), nonce.as_slice(), sealed.as_slice()].concat())
 }
 

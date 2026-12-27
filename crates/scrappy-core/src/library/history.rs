@@ -167,7 +167,8 @@ pub fn recent(root: &Path, limit: u32) -> Result<Vec<RecentDownload>, String> {
 /// Every link the catalog has saved a file from.
 pub fn sources(root: &Path) -> Result<HashSet<String>, String> {
     let connection = catalog::open(root)?;
-    let mut statement = connection.prepare("SELECT source_url FROM downloads WHERE source_url IS NOT NULL").map_err(error)?;
+    let mut statement =
+        connection.prepare("SELECT source_url FROM downloads WHERE source_url IS NOT NULL").map_err(error)?;
     let rows = statement.query_map([], |row| row.get(0)).map_err(error)?;
     rows.collect::<Result<_, _>>().map_err(error)
 }

@@ -118,7 +118,10 @@ pub fn serve(root: &Path, link: &str, range: Option<&str>) -> Result<Served, Str
     };
     let end = end.min(start + CHUNK - 1);
     let mut body = vec![0; usize::try_from(end - start + 1).map_err(|_| "Too big a range.".to_string())?];
-    opened.seek(SeekFrom::Start(start)).and_then(|_| opened.read_exact(&mut body)).map_err(|e| format!("Can't read the file: {e}"))?;
+    opened
+        .seek(SeekFrom::Start(start))
+        .and_then(|_| opened.read_exact(&mut body))
+        .map_err(|e| format!("Can't read the file: {e}"))?;
     Ok(Served { status: 206, mime, range: format!("bytes {start}-{end}/{total}"), body })
 }
 

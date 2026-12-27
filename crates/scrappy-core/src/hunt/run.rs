@@ -25,11 +25,11 @@ use super::content::{self, ImageKind};
 use super::engines::{self, Ask, Bases, Hit, ImageEngine};
 use super::status::{self, HuntSource, HuntStatus, Hunts, SourceState, Status};
 use super::{pack, search};
-use crate::net;
 use crate::dedupe;
 use crate::jobs::{Job, JobId, Jobs};
 use crate::library::{self, Record, template};
 use crate::media::{DownloadSource, Downloads, Row, SaveRequest};
+use crate::net;
 use crate::vault;
 
 // ── Constants ─────────────────────────────
@@ -156,7 +156,11 @@ fn plan(packs_dir: Option<&Path>, request: HuntRequest) -> Result<Plan, String> 
     if query.is_empty() || query.chars().count() > MAX_QUERY {
         return Err("Type a topic.".into());
     }
-    let pack = pack::packs(packs_dir).packs.into_iter().find(|pack| pack.id == request.pack).ok_or("That pack isn't there anymore.")?;
+    let pack = pack::packs(packs_dir)
+        .packs
+        .into_iter()
+        .find(|pack| pack.id == request.pack)
+        .ok_or("That pack isn't there anymore.")?;
     let mut searches = Vec::new();
     for engine in [ImageEngine::DuckDuckGo, ImageEngine::Bing, ImageEngine::Yandex] {
         if request.engines.contains(&engine) {
@@ -202,14 +206,22 @@ fn waiting(plan: &Plan) -> Status {
         limit: plan.per_source,
         problem: None,
     };
-    Arc::new(Mutex::new(HuntStatus { sources: plan.searches.iter().map(source).collect(), removing: false, removed: None }))
+    Arc::new(Mutex::new(HuntStatus {
+        sources: plan.searches.iter().map(source).collect(),
+        removing: false,
+        removed: None,
+    }))
 }
 
 /// A result page's HTML, read as plain HTTP; anything that isn't a web page is skipped.
 async fn fetch_page(client: &Client, url: &Url) -> Result<String, String> {
     let failed = |e: reqwest::Error| e.without_url().to_string();
     let response = client.get(url.clone()).send().await.and_then(|r| r.error_for_status()).map_err(failed)?;
-    let html = response.headers().get(CONTENT_TYPE).and_then(|value| value.to_str().ok()).is_some_and(|kind| kind.contains("html"));
+    let html = response
+        .headers()
+        .get(CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok())
+        .is_some_and(|kind| kind.contains("html"));
     if !html || response.content_length().is_some_and(|length| length > MAX_PAGE_BYTES as u64) {
         return Err("Not a web page, or too big.".into());
     }
@@ -257,7 +269,9 @@ async fn save_inline(root: &Path, plan: &Plan, page: &str, url: &str) -> Result<
     if file.exists() {
         return Ok(false);
     }
-    tokio::fs::create_dir_all(root.join(&plan.folder)).await.map_err(|e| format!("Can't make the hunt's folder: {e}"))?;
+    tokio::fs::create_dir_all(root.join(&plan.folder))
+        .await
+        .map_err(|e| format!("Can't make the hunt's folder: {e}"))?;
     tokio::fs::write(&file, &bytes).await.map_err(|e| format!("Can't save an inline image: {e}"))?;
     let size = bytes.len() as u64;
     let record = Record {
@@ -304,7 +318,8 @@ async fn save_one(shared: &Shared<'_>, index: usize, page: &str, url: String, ta
             folder: shared.plan.folder.clone(),
             title: String::new(),
         };
-        let saved = shared.downloads.save_now(shared.root.to_path_buf(), request, shared.plan.min_bytes, shared.job).await;
+        let saved =
+            shared.downloads.save_now(shared.root.to_path_buf(), request, shared.plan.min_bytes, shared.job).await;
         saved.map(|path| path.is_some())
     };
     match kept {
@@ -353,7 +368,12 @@ async fn in_turn<T>(shared: &Shared<'_>, index: usize, turn: usize, search: impl
 }
 
 /// Images for `query` from `engine`, up to twice the per-source limit.
-async fn image_search(shared: &Shared<'_>, engine: ImageEngine, query: &str, requests: usize) -> Result<Vec<Hit>, String> {
+async fn image_search(
+    shared: &Shared<'_>,
+    engine: ImageEngine,
+    query: &str,
+    requests: usize,
+) -> Result<Vec<Hit>, String> {
     let stop = || shared.job.cancelled();
     let want = (shared.plan.per_source * SPARE) as usize;
     let ask = Ask { query, want, requests, pause: shared.plan.pause, stop: &stop };
@@ -362,9 +382,10 @@ async fn image_search(shared: &Shared<'_>, engine: ImageEngine, query: &str, req
 
 /// Whether `page` is on `site` or a subdomain of it.
 fn on_site(page: &str, site: &str) -> bool {
-    Url::parse(page).ok().and_then(|url| url.host_str().map(|host| host.trim_start_matches("www.").to_string())).is_some_and(|host| {
-        host == site || host.ends_with(&format!(".{site}"))
-    })
+    Url::parse(page)
+        .ok()
+        .and_then(|url| url.host_str().map(|host| host.trim_start_matches("www.").to_string()))
+        .is_some_and(|host| host == site || host.ends_with(&format!(".{site}")))
 }
 
 /// A site's image search results, then up to `pages` of the distinct pages they're on.
@@ -390,7 +411,9 @@ async fn site_items(shared: &Shared<'_>, index: usize, site: &str) -> Option<Res
     ];
     let mut answered = false;
     for (engine, query) in tries {
-        if let Ok(hits) = in_turn(shared, index, engine.turn(), image_search(shared, engine, &query, SITE_REQUESTS)).await? {
+        if let Ok(hits) =
+            in_turn(shared, index, engine.turn(), image_search(shared, engine, &query, SITE_REQUESTS)).await?
+        {
             answered = true;
             let hits: Vec<Hit> = hits.into_iter().filter(|hit| on_site(&hit.page, site)).collect();
             if !hits.is_empty() {
@@ -424,11 +447,15 @@ async fn hunt_source(shared: &Shared<'_>, index: usize, search: &Search) -> Opti
     let found = match search {
         Search::Images(engine) => {
             let hits = image_search(shared, *engine, &plan.query, plan.pages as usize);
-            in_turn(shared, index, engine.turn(), hits).await.map(|hits| hits.map(|hits| hits.into_iter().map(Item::Image).collect()))
+            in_turn(shared, index, engine.turn(), hits)
+                .await
+                .map(|hits| hits.map(|hits| hits.into_iter().map(Item::Image).collect()))
         }
         Search::Pages(query) => {
             let pages = search::search(&shared.client, &plan.engine, query, plan.pages as usize, &stop);
-            in_turn(shared, index, 0, pages).await.map(|pages| pages.map(|pages| pages.into_iter().map(Item::Page).collect()))
+            in_turn(shared, index, 0, pages)
+                .await
+                .map(|pages| pages.map(|pages| pages.into_iter().map(Item::Page).collect()))
         }
         Search::Site(site) => site_items(shared, index, site).await,
     };
@@ -509,7 +536,8 @@ async fn run(downloads: Downloads, root: PathBuf, plan: Plan, job: Job, sources:
     };
     // Made up front: a `map` over the borrowed searches inside the stream trips the compiler's lifetime check for
     // spawned futures.
-    let hunts: Vec<_> = plan.searches.iter().enumerate().map(|(index, (_, search))| hunt_source(&shared, index, search)).collect();
+    let hunts: Vec<_> =
+        plan.searches.iter().enumerate().map(|(index, (_, search))| hunt_source(&shared, index, search)).collect();
     let work = stream::iter(hunts).buffer_unordered(SOURCES_AT_ONCE).collect::<Vec<Option<String>>>();
     tokio::pin!(work);
     let problems = loop {
@@ -529,7 +557,8 @@ async fn run(downloads: Downloads, root: PathBuf, plan: Plan, job: Job, sources:
         return Err(problem);
     }
     tracing::info!("A hunt saved {saved} images");
-    let removed = if plan.remove_duplicates && saved > 1 { remove_duplicates(&root, &plan, &job, &sources).await } else { 0 };
+    let removed =
+        if plan.remove_duplicates && saved > 1 { remove_duplicates(&root, &plan, &job, &sources).await } else { 0 };
     if job.cancelled() {
         return Err("Cancelled.".into());
     }
@@ -594,7 +623,10 @@ mod tests {
     #[test]
     fn checks_the_request() {
         let games = plan(None, request("games", true, &["fandom.com", "evil.com"])).unwrap();
-        assert!(matches!(&games.searches[..], [(_, Search::Site(site))] if site == "fandom.com"), "a pack without the web search ignores `web`");
+        assert!(
+            matches!(&games.searches[..], [(_, Search::Site(site))] if site == "fandom.com"),
+            "a pack without the web search ignores `web`"
+        );
         assert_eq!(games.folder, std::path::PathBuf::from("Images/cats"));
 
         let dir = tempfile::tempdir().unwrap();
@@ -602,10 +634,14 @@ mod tests {
         let engines = vec![ImageEngine::Yandex, ImageEngine::DuckDuckGo, ImageEngine::Yandex];
         let all = names(HuntRequest { engines, ..request("mine", true, &["a.com"]) }, Some(dir.path()));
         assert_eq!(all, ["DuckDuckGo Images", "Yandex Images", "Any site", "a.com"], "engines first, each once");
-        assert_eq!(plan(None, HuntRequest { per_source: 0, ..request("games", false, &["fandom.com"]) }).unwrap().per_source, 1);
+        assert_eq!(
+            plan(None, HuntRequest { per_source: 0, ..request("games", false, &["fandom.com"]) }).unwrap().per_source,
+            1
+        );
 
         // Engines take whole images: they need no image kinds.
-        let only_engines = HuntRequest { engines: vec![ImageEngine::Bing], kinds: Vec::new(), ..request("games", false, &[]) };
+        let only_engines =
+            HuntRequest { engines: vec![ImageEngine::Bing], kinds: Vec::new(), ..request("games", false, &[]) };
         assert_eq!(names(only_engines, None), ["Bing Images"]);
         assert!(plan(None, HuntRequest { kinds: Vec::new(), ..request("games", false, &["fandom.com"]) }).is_err());
         assert!(plan(None, request("gone", true, &[])).is_err());
@@ -613,7 +649,10 @@ mod tests {
         let (bytes, ext) = decode_data("data:image/svg+xml,%3Csvg%3E%3C%2Fsvg%3E").unwrap();
         assert_eq!((bytes.as_slice(), ext), (b"<svg></svg>".as_slice(), "svg"));
         assert!(decode_data("data:text/html;base64,PGI+").is_none());
-        assert!(on_site("https://en.wikipedia.org/wiki/Cat", "wikipedia.org") && on_site("https://www.reddit.com/r/cats", "reddit.com"));
+        assert!(
+            on_site("https://en.wikipedia.org/wiki/Cat", "wikipedia.org")
+                && on_site("https://www.reddit.com/r/cats", "reddit.com")
+        );
         assert!(!on_site("https://notreddit.com/", "reddit.com") && !on_site("not a link", "reddit.com"));
     }
 
@@ -621,14 +660,19 @@ mod tests {
     /// Bing's first page of image results for "cats" (a picture) and for `site:127.0.0.1 cats` (another, on the
     /// article). Anything else (`nowhere.test`'s searches, later pages) isn't there.
     fn route(path: &str, address: &str) -> Option<(&'static str, Vec<u8>)> {
-        let inline = format!("data:image/png;base64,{}", base64::Engine::encode(&base64::engine::general_purpose::STANDARD, [9u8; 2048]));
+        let inline = format!(
+            "data:image/png;base64,{}",
+            base64::Engine::encode(&base64::engine::general_purpose::STANDARD, [9u8; 2048])
+        );
         let bing = |image: &str| {
             let m = format!(r#"{{"purl":"{address}article","murl":"{address}{image}"}}"#).replace('"', "&quot;");
             ("text/html", format!(r#"<a class="iusc" m="{m}"></a>"#).into_bytes())
         };
         Some(match path {
             "/html/?q=cats" => {
-                let body = format!(r#"<a class="result__a" href="{address}article">A</a><a class="result__a" href="{address}article">B</a>"#);
+                let body = format!(
+                    r#"<a class="result__a" href="{address}article">A</a><a class="result__a" href="{address}article">B</a>"#
+                );
                 ("text/html", body.into_bytes())
             }
             "/article" => {
@@ -682,8 +726,10 @@ mod tests {
         while ended.lock().unwrap().is_empty() {
             tokio::time::sleep(Duration::from_millis(50)).await;
         }
-        let mut names: Vec<String> =
-            std::fs::read_dir(folder).unwrap().map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned()).collect();
+        let mut names: Vec<String> = std::fs::read_dir(folder)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
         names.sort();
         let result = ended.lock().unwrap()[0].clone();
         let sources = sources.lock().unwrap().sources.clone();
@@ -695,7 +741,12 @@ mod tests {
         let (names, sources, result) = hunt_four(50).await;
         assert_eq!(result, JobResult::Done, "a failed source doesn't fail a hunt that saved images");
         assert_eq!(names.len(), 4, "{names:?}");
-        assert!(names[0] == "big.png" && names[1].starts_with("inline-") && names[2] == "photo.png" && names[3] == "photo2.png");
+        assert!(
+            names[0] == "big.png"
+                && names[1].starts_with("inline-")
+                && names[2] == "photo.png"
+                && names[3] == "photo2.png"
+        );
         let states: Vec<SourceState> = sources.iter().map(|source| source.state).collect();
         assert_eq!(states, [SourceState::Done, SourceState::Done, SourceState::Failed, SourceState::Done]);
         // The site's image search result and its page: two results.
@@ -729,7 +780,8 @@ mod tests {
         let vault = Vault::open(&dir.path().join("vault"), KeySource::Fixed([1; 32]));
         let downloads = Downloads::new(Toolbox::new(dir.path().join("tools")), vault);
         let sites = ["reddit.com", "wikipedia.org", "flickr.com"];
-        let request = HuntRequest { query: "red panda".into(), per_source: 3, pages: 3, ..request("general", false, &sites) };
+        let request =
+            HuntRequest { query: "red panda".into(), per_source: 3, pages: 3, ..request("general", false, &sites) };
         let checked = plan(None, request).unwrap();
         let sources = waiting(&checked);
         let kept = sources.clone();
@@ -738,7 +790,10 @@ mod tests {
             tokio::time::sleep(Duration::from_millis(200)).await;
         }
         for source in sources.lock().unwrap().sources.iter() {
-            eprintln!("{}: {:?}, {} of {} results, {} saved {:?}", source.name, source.state, source.read, source.found, source.saved, source.problem);
+            eprintln!(
+                "{}: {:?}, {} of {} results, {} saved {:?}",
+                source.name, source.state, source.read, source.found, source.saved, source.problem
+            );
             assert!(source.saved > 0, "{} saved nothing", source.name);
         }
     }

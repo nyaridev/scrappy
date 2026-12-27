@@ -16,8 +16,8 @@ use super::{mirror, page};
 use crate::app::USER_AGENT;
 use crate::jobs::{JobId, Jobs};
 use crate::library::template;
-use crate::net;
 use crate::media::{DownloadSource, Downloads, Row};
+use crate::net;
 use crate::vault;
 
 // ── Constants ─────────────────────────────

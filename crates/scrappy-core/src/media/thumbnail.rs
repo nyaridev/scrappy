@@ -179,7 +179,8 @@ mod tests {
         let ffmpeg = toolbox.locate(crate::tools::Tool::Ffmpeg).1.expect("FFmpeg");
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path();
-        let sources = [("testsrc=duration=2:size=640x360:rate=10", "20", "clip.mp4"), ("testsrc=size=1600x900", "1", "big.png")];
+        let sources =
+            [("testsrc=duration=2:size=640x360:rate=10", "20", "clip.mp4"), ("testsrc=size=1600x900", "1", "big.png")];
         for (source, frames, name) in sources {
             let made = crate::tools::command(&ffmpeg)
                 .args(["-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", source, "-frames:v", frames, "-y"])

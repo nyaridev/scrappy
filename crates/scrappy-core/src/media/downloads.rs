@@ -15,8 +15,8 @@ use ts_rs::TS;
 use super::download::{self, Order, Saved, Taken, size_of, types_of};
 use super::download_list::DownloadList;
 use super::engine;
-use super::gallery::{self, GalleryOrder};
 use super::file::{self, FileOrder, TOO_SMALL};
+use super::gallery::{self, GalleryOrder};
 use super::playlist::{self, PlaylistOrder};
 use super::presets::{self, Preset};
 use super::probe;
@@ -164,7 +164,10 @@ pub struct SaveRequest {
 #[derive(Debug, Clone, PartialEq)]
 pub enum SendError {
     /// The site wants a signed-in visitor; `tried` when a sign-in was used and still wasn't enough.
-    NeedsLogin { site: String, tried: bool },
+    NeedsLogin {
+        site: String,
+        tried: bool,
+    },
     Failed(String),
 }
 
@@ -195,7 +198,6 @@ impl From<String> for SendError {
         Self::Failed(message)
     }
 }
-
 
 /// For a plain stream yt-dlp named after its link (`master`): its title, place and site from the page it was sent
 /// from. `None` when yt-dlp knew the site, or the page doesn't say.
@@ -267,7 +269,6 @@ impl Downloads {
     pub fn last_id(&self) -> JobId {
         self.entries.lock().unwrap_or_else(PoisonError::into_inner).iter().map(|entry| entry.id).max().unwrap_or(0)
     }
-
 
     /// Whether a download is queued or running (a library move waits for none).
     pub fn busy(&self) -> bool {
@@ -342,7 +343,8 @@ impl Downloads {
         let probed = self.probes.look_up(&checked, &headers, known.as_deref()).await?;
         let media = engine::options();
         // A list is video; a single link is audio only when every format it offers says so.
-        let has_video = probed.probe.count.is_some() || !probe::Info::parse(&probed.json).is_ok_and(|info| info.audio_only());
+        let has_video =
+            probed.probe.count.is_some() || !probe::Info::parse(&probed.json).is_ok_and(|info| info.audio_only());
         let preset = match sent.preset.as_deref() {
             Some(id) => presets::find(id).ok_or_else(|| SendError::Failed("Unknown preset.".into()))?,
             None => presets::for_send(media.preset.as_deref(), has_video),
@@ -392,8 +394,7 @@ impl Downloads {
         let page = engine::check_url(&request.page_url)?;
         let headers = vec![("Referer".to_string(), page.clone())];
         let (taken, folder, kind) = (self.taken.clone(), Some(request.folder), request.kind);
-        let order =
-            FileOrder { root, url, page_url: Some(page), headers, taken, kind, folder, min_bytes, quiet: true };
+        let order = FileOrder { root, url, page_url: Some(page), headers, taken, kind, folder, min_bytes, quiet: true };
         match file::run(order, job).await {
             Ok(path) => Ok(Some(path)),
             Err(error) if error == TOO_SMALL => Ok(None),
@@ -419,7 +420,18 @@ impl Downloads {
         let preset = &presets::PRESETS[0];
         let name = template::render("{title}", &Fields { title: Some(request.title.clone()), ..Fields::default() });
         let (place, site) = (Some(request.folder.join(name)), request.site);
-        let order = Order { root, url: url.clone(), preset, max_height: None, info_json, headers, cookies: None, taken, place, site };
+        let order = Order {
+            root,
+            url: url.clone(),
+            preset,
+            max_height: None,
+            info_json,
+            headers,
+            cookies: None,
+            taken,
+            place,
+            site,
+        };
         let toolbox = self.toolbox.clone();
         let row = row(DownloadSource::Grab, url, request.title, preset.name, None);
         let folder = download::folder(&order);
@@ -442,7 +454,8 @@ impl Downloads {
     ) -> Result<DownloadEntry, SendError> {
         let url = engine::check_url(url)?;
         let cookies = given.or_else(|| self.probes.remembered(&url));
-        let Probed { json: info_json, probe, whole, .. } = self.probes.look_up(&url, &headers, cookies.as_deref()).await?;
+        let Probed { json: info_json, probe, whole, .. } =
+            self.probes.look_up(&url, &headers, cookies.as_deref()).await?;
         let toolbox = self.toolbox.clone();
         let tried = cookies.is_some();
         let link = url.clone();
@@ -481,14 +494,14 @@ impl Downloads {
             Some((name, place, site)) => (name, Some(place), site),
             None => (title, None, None),
         };
-        let order = Order { root, url: url.clone(), preset, max_height, info_json, headers, cookies, taken, place, site };
+        let order =
+            Order { root, url: url.clone(), preset, max_height, info_json, headers, cookies, taken, place, site };
         let row = row(source, url, title, preset.name, thumbnail);
         let folder = download::folder(&order);
-        let entry =
-            self.queue(jobs, row, true, move |job| async move { download::run(&toolbox, order, &job).await.map_err(fail) });
+        let entry = self
+            .queue(jobs, row, true, move |job| async move { download::run(&toolbox, order, &job).await.map_err(fail) });
         Ok(self.going_to(entry, folder))
     }
-
 
     /// Adds a row for a job another module runs (a scrape or a hunt) and starts it, outside the download slots.
     /// `work` returns how many files it saved into `folder` (relative to the library root). Must be called inside a
@@ -505,7 +518,6 @@ impl Downloads {
         });
         entry.id
     }
-
 
     /// Queues a file fetched as it is.
     fn queue_file(&self, jobs: &Arc<Jobs>, row: Row, order: FileOrder) -> DownloadEntry {
@@ -674,7 +686,14 @@ mod tests {
         assert_eq!(probe.title, "Me at the zoo");
         assert!(probe.thumbnail.as_deref().is_some_and(|t| t.starts_with("data:image/")));
         for preset in ["editor-mp4", "hevc-mp4", "mp3"] {
-            let request = DownloadRequest { url: url.into(), preset: preset.into(), max_height: Some(240), limit: None, sections: Vec::new(), skip: Vec::new() };
+            let request = DownloadRequest {
+                url: url.into(),
+                preset: preset.into(),
+                max_height: Some(240),
+                limit: None,
+                sections: Vec::new(),
+                skip: Vec::new(),
+            };
             downloads.start(&jobs, Some(root.clone()), request).await.unwrap();
         }
         wait_for(&finished, installs + 3).await;
@@ -689,7 +708,6 @@ mod tests {
             .unwrap();
         assert_eq!(rows, 3);
     }
-
 
     /// Proves collections: two videos of a playlist, then two files of a Bluesky profile, each twice so the second
     /// run skips them. Run with `cargo test -p scrappy-core -- --ignored`.
@@ -712,7 +730,14 @@ mod tests {
             let probe = downloads.probes.look_up(url, &[], None).await.unwrap().probe;
             assert!(probe.count.is_some_and(|count| count >= 2), "{probe:?}");
             for _ in 0..2 {
-                let request = DownloadRequest { url: url.into(), preset: preset.into(), max_height: None, limit: Some(2), sections: Vec::new(), skip: Vec::new() };
+                let request = DownloadRequest {
+                    url: url.into(),
+                    preset: preset.into(),
+                    max_height: None,
+                    limit: Some(2),
+                    sections: Vec::new(),
+                    skip: Vec::new(),
+                };
                 downloads.start(&jobs, Some(root.clone()), request).await.unwrap();
                 done += 1;
                 wait_for(&finished, done).await;

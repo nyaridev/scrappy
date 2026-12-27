@@ -115,7 +115,10 @@ fn extra_copies(root: &Path, folder: &str, job: &Job) -> Result<Vec<String>, Str
     let set = usize::from(AUTO.load(Ordering::Relaxed));
     let strictness = [Strictness::Strict, Strictness::Normal, Strictness::Loose][set];
     let request = DuplicateRequest { folder: Some(folder.to_string()), strictness };
-    Ok(find(root, &request, job)?.into_iter().flat_map(|group| group.into_iter().skip(1).map(|picture| picture.path)).collect())
+    Ok(find(root, &request, job)?
+        .into_iter()
+        .flat_map(|group| group.into_iter().skip(1).map(|picture| picture.path))
+        .collect())
 }
 
 // ── Public API ────────────────────────────
@@ -273,7 +276,9 @@ mod tests {
         let jobs = Jobs::new(Arc::new(|_| {}));
         let folder_root = root.clone();
         jobs.start(move |job| async move {
-            let extra = tokio::task::spawn_blocking(move || super::extra_copies(&folder_root, "Images/cats", &job)).await.unwrap();
+            let extra = tokio::task::spawn_blocking(move || super::extra_copies(&folder_root, "Images/cats", &job))
+                .await
+                .unwrap();
             let _ = send.send(extra);
             Ok(())
         });

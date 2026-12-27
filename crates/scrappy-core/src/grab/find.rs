@@ -17,12 +17,18 @@ const STREAM: &[&str] = &["m3u8", "mpd"];
 const IMAGE: &[&str] = &["jpg", "jpeg", "png", "webp", "gif", "avif", "bmp", "svg", "tif", "tiff", "heic", "jxl"];
 const OTHER: &[&str] = &[
     "pdf", "zip", "rar", "7z", "tar", "gz", "xz", "exe", "msi", "dmg", "pkg", "deb", "rpm", "apk", "iso", "torrent",
-    "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "epub", "csv", "txt", "psd", "blend", "glb", "fbx", "obj", "stl",
+    "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "epub", "csv", "txt", "psd", "blend", "glb", "fbx", "obj",
+    "stl",
 ];
 /// Pieces of a stream: the playlist is the find, not its segments.
 const SEGMENTS: &[&str] = &["ts", "m4s", "m4f", "cmfv", "cmfa", "aac-seg"];
-const STREAM_MIMES: &[&str] =
-    &["application/vnd.apple.mpegurl", "application/x-mpegurl", "audio/mpegurl", "audio/x-mpegurl", "application/dash+xml"];
+const STREAM_MIMES: &[&str] = &[
+    "application/vnd.apple.mpegurl",
+    "application/x-mpegurl",
+    "audio/mpegurl",
+    "audio/x-mpegurl",
+    "application/dash+xml",
+];
 /// The most finds one page gives; a page with more is cut there.
 pub const MAX_FINDS: usize = 2000;
 
@@ -94,9 +100,15 @@ fn by_mime(mime: &str) -> Option<FindKind> {
 }
 
 fn by_extension(ext: &str) -> Option<FindKind> {
-    [(STREAM, FindKind::Stream), (VIDEO, FindKind::Video), (AUDIO, FindKind::Audio), (IMAGE, FindKind::Image), (OTHER, FindKind::Other)]
-        .into_iter()
-        .find_map(|(list, kind)| list.contains(&ext).then_some(kind))
+    [
+        (STREAM, FindKind::Stream),
+        (VIDEO, FindKind::Video),
+        (AUDIO, FindKind::Audio),
+        (IMAGE, FindKind::Image),
+        (OTHER, FindKind::Other),
+    ]
+    .into_iter()
+    .find_map(|(list, kind)| list.contains(&ext).then_some(kind))
 }
 
 /// The link's file name, decoded: `.../Sunset%20sky.jpg?w=2` → `Sunset sky.jpg`.
@@ -162,7 +174,12 @@ impl Found {
     pub fn add(&mut self, item: Seen) {
         let Some(kind) = classify(&item.url, item.mime.as_deref()) else { return };
         let Ok(url) = Url::parse(&item.url) else { return };
-        let find = self.0.entry(item.url.clone()).or_insert_with(|| Find { name: name_of(&url), url: item.url, kind, size: None });
+        let find = self.0.entry(item.url.clone()).or_insert_with(|| Find {
+            name: name_of(&url),
+            url: item.url,
+            kind,
+            size: None,
+        });
         find.size = find.size.max(item.size);
         if item.mime.is_some() {
             find.kind = kind;

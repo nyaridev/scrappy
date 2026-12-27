@@ -25,7 +25,8 @@ pub(super) fn file(url: &Url) -> PathBuf {
     let local = local_path(url, url.host_str().unwrap_or_default(), true).to_string_lossy().replace('\\', "/");
     let name = local.strip_suffix("index.html").unwrap_or(&local).trim_end_matches('/');
     let name = name.strip_suffix(".html").or_else(|| name.strip_suffix(".htm")).unwrap_or(name);
-    let name: String = if name.is_empty() { "index".into() } else { name.replace('/', "-").chars().take(MAX_NAME).collect() };
+    let name: String =
+        if name.is_empty() { "index".into() } else { name.replace('/', "-").chars().take(MAX_NAME).collect() };
     PathBuf::from(PAGES).join(format!("{name}.html"))
 }
 
@@ -96,7 +97,11 @@ mod tests {
 
     fn route(path: &str, _: &str) -> Option<(&'static str, Vec<u8>)> {
         Some(match path {
-            "/" => ("text/html", br#"<html><head><link rel="stylesheet" href="/s.css"></head><body><img src="/a.png"></body></html>"#.to_vec()),
+            "/" => (
+                "text/html",
+                br#"<html><head><link rel="stylesheet" href="/s.css"></head><body><img src="/a.png"></body></html>"#
+                    .to_vec(),
+            ),
             "/s.css" => ("text/css", b"p { color: red }".to_vec()),
             "/a.png" => ("image/png", vec![7u8; 64]),
             _ => return None,

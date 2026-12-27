@@ -185,7 +185,11 @@ mod tests {
         }));
         let vault = Vault::open(&dir.path().join("vault"), KeySource::Fixed([1; 32]));
         let downloads = Downloads::new(Toolbox::new(dir.path().join("tools")), vault);
-        let pick = Pick { url: "https://www.w3schools.com/html/mov_bbb.mp4".into(), kind: FindKind::Video, name: "mov_bbb.mp4".into() };
+        let pick = Pick {
+            url: "https://www.w3schools.com/html/mov_bbb.mp4".into(),
+            kind: FindKind::Video,
+            name: "mov_bbb.mp4".into(),
+        };
         let request = GrabRequest {
             page_url: "https://www.w3schools.com/html/html5_video.asp".into(),
             title: None,

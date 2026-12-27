@@ -38,11 +38,13 @@ fn is_picture(path: &str) -> bool {
 pub fn images(root: &Path, folder: Option<&str>) -> Result<Vec<ImageRow>, String> {
     let connection = catalog::open(root)?;
     let prefix = folder.map(|folder| format!("{}/", folder.trim_matches('/')));
-    let mut statement =
-        connection.prepare("SELECT path, size_bytes, phash, width, height FROM downloads ORDER BY id").map_err(error)?;
+    let mut statement = connection
+        .prepare("SELECT path, size_bytes, phash, width, height FROM downloads ORDER BY id")
+        .map_err(error)?;
     let rows = statement
         .query_map([], |row| {
-            let (hash, width, height): (Option<i64>, Option<u32>, Option<u32>) = (row.get(2)?, row.get(3)?, row.get(4)?);
+            let (hash, width, height): (Option<i64>, Option<u32>, Option<u32>) =
+                (row.get(2)?, row.get(3)?, row.get(4)?);
             Ok(ImageRow {
                 path: row.get(0)?,
                 bytes: u64::try_from(row.get::<_, i64>(1)?).unwrap_or(0),
@@ -117,7 +119,10 @@ mod tests {
             add(root, path);
         }
         let paths = |rows: Vec<super::ImageRow>| rows.into_iter().map(|row| row.path).collect::<Vec<_>>();
-        assert_eq!(paths(images(root, None).unwrap()), ["Images/a/one.JPG", "Images/b/two.png", "Images/ab/three.webp"]);
+        assert_eq!(
+            paths(images(root, None).unwrap()),
+            ["Images/a/one.JPG", "Images/b/two.png", "Images/ab/three.webp"]
+        );
         assert_eq!(paths(images(root, Some("Images/a")).unwrap()), ["Images/a/one.JPG"]);
 
         // The top bit set: it must survive SQLite's signed integers.

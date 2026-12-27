@@ -33,12 +33,8 @@ pub(super) fn parse_version(tool: Tool, output: &str) -> Option<String> {
 /// The leading numbers of a version: `n9.0.2-39-g…` → `[9, 0, 2]`, `1.33.0-dev:…` → `[1, 33, 0]`. `None` when it
 /// doesn't start with one (FFmpeg's `N-128227-g…` master builds).
 fn numbers(version: &str) -> Option<Vec<u64>> {
-    let digits: String = version
-        .trim()
-        .trim_start_matches(['v', 'n'])
-        .chars()
-        .take_while(|c| c.is_ascii_digit() || *c == '.')
-        .collect();
+    let digits: String =
+        version.trim().trim_start_matches(['v', 'n']).chars().take_while(|c| c.is_ascii_digit() || *c == '.').collect();
     let parts: Option<Vec<u64>> = digits.split('.').filter(|part| !part.is_empty()).map(|p| p.parse().ok()).collect();
     parts.filter(|parts| !parts.is_empty())
 }

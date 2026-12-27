@@ -127,10 +127,7 @@ fn listed(files: Vec<(Url, PathBuf)>) -> Vec<SavedFile> {
 async fn crawl(root: &Path, plan: &Plan, job: &Job, mirrors: &Mirrors) -> Result<u64, String> {
     let dir = root.join(&plan.folder);
     let host = plan.url.host_str().unwrap_or_default().to_string();
-    let client = net::client()
-        .timeout(FILE_TIMEOUT)
-        .build()
-        .map_err(|e| format!("Can't start the mirror: {e}"))?;
+    let client = net::client().timeout(FILE_TIMEOUT).build().map_err(|e| format!("Can't start the mirror: {e}"))?;
     let site = plan.site.as_str();
     let (url, folder) = (plan.url.to_string(), plan.folder.clone());
     mirrors.put(site, Mirror { url, folder, host: host.clone(), busy: true, ..Mirror::default() });
@@ -265,7 +262,10 @@ pub(super) fn start_page(url: &Url) -> PathBuf {
 /// links are read from their own addresses, and links to anything not saved go to the live site; `again`, only those
 /// live links change. A stylesheet that isn't UTF-8 stays as it was.
 pub(super) fn rewrite_all(dir: &Path, pages: &[SavedFile], sheets: &[SavedFile], saved: &Saved, again: bool) {
-    let files = pages.iter().map(|(url, local)| (url, local, true)).chain(sheets.iter().map(|(url, local)| (url, local, false)));
+    let files = pages
+        .iter()
+        .map(|(url, local)| (url, local, true))
+        .chain(sheets.iter().map(|(url, local)| (url, local, false)));
     for (url, local, page) in files {
         let Ok(url) = Url::parse(url) else { continue };
         let base = (!again).then_some(&url);
@@ -309,7 +309,9 @@ mod tests {
                     <video src="/clip.mp4"></video>"#
                     .to_vec(),
             ),
-            "/blog/post" => ("text/html", br#"<link rel="stylesheet" href="/css/site.css"><a href="/">home</a>"#.to_vec()),
+            "/blog/post" => {
+                ("text/html", br#"<link rel="stylesheet" href="/css/site.css"><a href="/">home</a>"#.to_vec())
+            }
             "/css/site.css" => ("text/css", br#"@import "base.css"; body { background: url(../img/bg.png) }"#.to_vec()),
             "/css/base.css" => ("text/css", b"p { color: red }".to_vec()),
             "/img/a.png" | "/img/bg.png" => ("image/png", vec![7u8; 64]),
@@ -357,9 +359,19 @@ mod tests {
         assert!(read("blog/post/index.html").contains(r#"href="../../index.html""#));
         assert_eq!(read("css/site.css"), r#"@import "base.css"; body { background: url(../img/bg.png) }"#);
         assert!(mirror.join("css/base.css").is_file() && mirror.join("img/bg.png").is_file());
-        let query = GalleryQuery { kind: Some("site".into()), folder: None, search: None, sort: GallerySort::Newest, offset: 0, limit: 10 };
+        let query = GalleryQuery {
+            kind: Some("site".into()),
+            folder: None,
+            search: None,
+            sort: GallerySort::Newest,
+            offset: 0,
+            limit: 10,
+        };
         let rows = library::page(&root, &library::Disk::new(Arc::new(|| {})), &query).unwrap();
-        assert_eq!(rows.items.iter().map(|item| item.path.as_str()).collect::<Vec<_>>(), ["Sites/127.0.0.1/index.html"]);
+        assert_eq!(
+            rows.items.iter().map(|item| item.path.as_str()).collect::<Vec<_>>(),
+            ["Sites/127.0.0.1/index.html"]
+        );
 
         // Read back as after a restart, then the picture and the video (over the 1 MB most) are picked.
         let media = Mirrors::default().media(&root, &started.site).unwrap();

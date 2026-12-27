@@ -26,11 +26,41 @@ const APP_PATH: &str = "app-path";
 /// Each browser: its name, whether it's Firefox, its registry key under HKCU, and its manifest folders under the home
 /// on macOS and Linux.
 const BROWSERS: &[(&str, bool, &str, &str, &str)] = &[
-    ("Chrome", false, r"Software\Google\Chrome", "Library/Application Support/Google/Chrome/NativeMessagingHosts", ".config/google-chrome/NativeMessagingHosts"),
-    ("Brave", false, r"Software\BraveSoftware\Brave-Browser", "Library/Application Support/BraveSoftware/Brave-Browser/NativeMessagingHosts", ".config/BraveSoftware/Brave-Browser/NativeMessagingHosts"),
-    ("Edge", false, r"Software\Microsoft\Edge", "Library/Application Support/Microsoft Edge/NativeMessagingHosts", ".config/microsoft-edge/NativeMessagingHosts"),
-    ("Chromium", false, r"Software\Chromium", "Library/Application Support/Chromium/NativeMessagingHosts", ".config/chromium/NativeMessagingHosts"),
-    ("Firefox", true, r"Software\Mozilla", "Library/Application Support/Mozilla/NativeMessagingHosts", ".mozilla/native-messaging-hosts"),
+    (
+        "Chrome",
+        false,
+        r"Software\Google\Chrome",
+        "Library/Application Support/Google/Chrome/NativeMessagingHosts",
+        ".config/google-chrome/NativeMessagingHosts",
+    ),
+    (
+        "Brave",
+        false,
+        r"Software\BraveSoftware\Brave-Browser",
+        "Library/Application Support/BraveSoftware/Brave-Browser/NativeMessagingHosts",
+        ".config/BraveSoftware/Brave-Browser/NativeMessagingHosts",
+    ),
+    (
+        "Edge",
+        false,
+        r"Software\Microsoft\Edge",
+        "Library/Application Support/Microsoft Edge/NativeMessagingHosts",
+        ".config/microsoft-edge/NativeMessagingHosts",
+    ),
+    (
+        "Chromium",
+        false,
+        r"Software\Chromium",
+        "Library/Application Support/Chromium/NativeMessagingHosts",
+        ".config/chromium/NativeMessagingHosts",
+    ),
+    (
+        "Firefox",
+        true,
+        r"Software\Mozilla",
+        "Library/Application Support/Mozilla/NativeMessagingHosts",
+        ".mozilla/native-messaging-hosts",
+    ),
 ];
 
 // ── Types ─────────────────────────────────
@@ -58,7 +88,8 @@ fn manifest(host: &Path, firefox: bool) -> String {
 
 /// Whether the manifest file at `file` points at `host`.
 fn points_at(file: &Path, host: &Path) -> bool {
-    let read = std::fs::read_to_string(file).ok().and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok());
+    let read =
+        std::fs::read_to_string(file).ok().and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok());
     read.is_some_and(|manifest| manifest["path"].as_str() == Some(host.to_string_lossy().as_ref()))
 }
 
@@ -98,14 +129,20 @@ fn unix_connect(home: &Path, mac: bool, host: &Path) -> Result<(), String> {
             continue;
         }
         let folder = file.parent().unwrap_or(home);
-        std::fs::create_dir_all(folder).and_then(|()| std::fs::write(&file, manifest(host, firefox))).map_err(|e| format!("Can't connect {name}: {e}"))?;
+        std::fs::create_dir_all(folder)
+            .and_then(|()| std::fs::write(&file, manifest(host, firefox)))
+            .map_err(|e| format!("Can't connect {name}: {e}"))?;
     }
     Ok(())
 }
 
 #[cfg(any(not(windows), test))]
 fn unix_connected(home: &Path, mac: bool, host: &Path) -> Vec<String> {
-    unix_files(home, mac).into_iter().filter(|(_, _, file, _)| points_at(file, host)).map(|(name, ..)| name.to_string()).collect()
+    unix_files(home, mac)
+        .into_iter()
+        .filter(|(_, _, file, _)| points_at(file, host))
+        .map(|(name, ..)| name.to_string())
+        .collect()
 }
 
 #[cfg(any(not(windows), test))]
@@ -225,8 +262,14 @@ mod tests {
         unix_connect(home.path(), false, host).unwrap();
         assert_eq!(unix_connected(home.path(), false, host), ["Chrome", "Firefox"]);
         assert!(unix_connected(home.path(), false, Path::new("/elsewhere/scrappy-host")).is_empty());
-        let chrome = std::fs::read_to_string(home.path().join(".config/google-chrome/NativeMessagingHosts/com.nyaridev.scrappy.json")).unwrap();
-        assert!(chrome.contains("chrome-extension://agmacpepkdohlgbkbgnafcmjggjmeohj/") && !chrome.contains("allowed_extensions"));
+        let chrome = std::fs::read_to_string(
+            home.path().join(".config/google-chrome/NativeMessagingHosts/com.nyaridev.scrappy.json"),
+        )
+        .unwrap();
+        assert!(
+            chrome.contains("chrome-extension://agmacpepkdohlgbkbgnafcmjggjmeohj/")
+                && !chrome.contains("allowed_extensions")
+        );
         assert!(!home.path().join(".config/chromium/NativeMessagingHosts").exists(), "Chromium isn't installed");
         unix_disconnect(home.path(), false);
         assert!(unix_connected(home.path(), false, host).is_empty());

@@ -125,7 +125,13 @@ pub fn groups(copies: Vec<Picture>, strictness: Strictness) -> Vec<Vec<Picture>>
     for group in &mut groups {
         group.sort_by_key(|copy| {
             let pixels = u64::from(copy.width) * u64::from(copy.height);
-            (Reverse(pixels), format_rank(&copy.format), Reverse(copy.quality.unwrap_or(0)), Reverse(copy.bytes), copy.path.clone())
+            (
+                Reverse(pixels),
+                format_rank(&copy.format),
+                Reverse(copy.quality.unwrap_or(0)),
+                Reverse(copy.bytes),
+                copy.path.clone(),
+            )
         });
     }
     groups.sort_by(|a, b| b.len().cmp(&a.len()).then_with(|| a[0].path.cmp(&b[0].path)));
@@ -190,7 +196,8 @@ mod tests {
                     }
                 }
             }
-            let copies = hashes.iter().enumerate().map(|(i, &hash)| copy(&format!("{i:04}.png"), hash, (4, 3), 1, None));
+            let copies =
+                hashes.iter().enumerate().map(|(i, &hash)| copy(&format!("{i:04}.png"), hash, (4, 3), 1, None));
             let mut expected: Vec<Vec<String>> = (0..hashes.len())
                 .fold(std::collections::BTreeMap::<usize, Vec<String>>::new(), |mut by_root, i| {
                     by_root.entry(super::root(&mut parents, i)).or_default().push(format!("{i:04}.png"));

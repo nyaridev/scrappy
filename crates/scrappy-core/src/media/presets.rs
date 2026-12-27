@@ -111,10 +111,7 @@ pub(super) const PRESETS: &[Preset] = &[
 // ── Public API ────────────────────────────
 /// Every preset, the default first.
 pub fn presets() -> Vec<PresetInfo> {
-    PRESETS
-        .iter()
-        .map(|p| PresetInfo { id: p.id.to_string(), name: p.name.to_string(), audio: p.audio })
-        .collect()
+    PRESETS.iter().map(|p| PresetInfo { id: p.id.to_string(), name: p.name.to_string(), audio: p.audio }).collect()
 }
 
 /// The preset with `id`.

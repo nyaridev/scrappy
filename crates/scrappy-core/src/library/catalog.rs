@@ -12,7 +12,8 @@ use rusqlite::{Connection, params};
 pub(super) const FILE: &str = ".scrappy/library.db";
 
 /// Entry `n` moves the schema from version `n` to `n + 1`. Only ever append: shipped entries never change.
-const MIGRATIONS: &[&str] = &["
+const MIGRATIONS: &[&str] = &[
+    "
     CREATE TABLE downloads (
         id                INTEGER PRIMARY KEY,
         path              TEXT NOT NULL UNIQUE, -- relative to the library root
@@ -26,15 +27,18 @@ const MIGRATIONS: &[&str] = &["
         downloaded_at     INTEGER NOT NULL      -- unix seconds
     );
     CREATE INDEX downloads_by_time ON downloads (downloaded_at);
-", "
+",
+    "
     ALTER TABLE downloads ADD COLUMN user TEXT; -- the account or channel it came from
-", "
+",
+    "
     -- An image's perceptual hash and size, for duplicate removal; empty until it's hashed. A row replaced by a new
     -- download starts empty again.
     ALTER TABLE downloads ADD COLUMN phash INTEGER;
     ALTER TABLE downloads ADD COLUMN width INTEGER;
     ALTER TABLE downloads ADD COLUMN height INTEGER;
-"];
+",
+];
 
 // ── Types ─────────────────────────────────
 /// A finished download, as the catalog keeps it.

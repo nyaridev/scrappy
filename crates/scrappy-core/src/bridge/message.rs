@@ -81,11 +81,7 @@ pub enum Request {
         preset: Option<String>,
     },
     /// Open this page in Grab with everything the extension noted on it.
-    Grab {
-        page_url: String,
-        title: Option<String>,
-        finds: Vec<Noted>,
-    },
+    Grab { page_url: String, title: Option<String>, finds: Vec<Noted> },
     /// What would downloading this page save? Only a site reader's answer counts, not yt-dlp's generic one
     /// (ADR-0042).
     Look { url: String },
@@ -100,13 +96,21 @@ pub enum Request {
 #[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
 #[ts(export, export_to = "../../../extension/lib/types/")]
 pub enum Reply {
-    Hello { version: String },
+    Hello {
+        version: String,
+    },
     /// Queued as the download with this id.
-    Queued { id: u32 },
+    Queued {
+        id: u32,
+    },
     /// The site wants a signed-in visitor: ask the user, then send again with that one site's cookies.
-    NeedsCookies { site: String },
+    NeedsCookies {
+        site: String,
+    },
     /// Opened in Grab with this many finds.
-    Opened { count: u32 },
+    Opened {
+        count: u32,
+    },
     /// A page a site reader knows: what downloading it saves. `count` for a list, post or profile; `files` when its
     /// files are saved as they are.
     Video {
@@ -121,10 +125,17 @@ pub enum Reply {
     /// No site reader knows the page.
     NotVideo,
     /// The page's site; `signed_in` when its sign-in is remembered.
-    Site { site: String, signed_in: bool },
+    Site {
+        site: String,
+        signed_in: bool,
+    },
     /// The site's sign-in is remembered.
-    SignedIn { site: String },
-    Error { message: String },
+    SignedIn {
+        site: String,
+    },
+    Error {
+        message: String,
+    },
 }
 
 /// A send that passed every check.
@@ -312,8 +323,12 @@ mod tests {
     fn refuses_what_isnt_a_web_link_or_a_clean_header() {
         let none = || Vec::new();
         assert!(check("file:///C:/secret", MediaKind::Image, None, None, none(), None).is_err());
-        assert!(check("https://a.com/i.png", MediaKind::Image, Some("javascript:alert(1)"), None, none(), None).is_err());
-        assert!(check(&format!("https://a.com/{}", "a".repeat(9000)), MediaKind::Image, None, None, none(), None).is_err());
+        assert!(
+            check("https://a.com/i.png", MediaKind::Image, Some("javascript:alert(1)"), None, none(), None).is_err()
+        );
+        assert!(
+            check(&format!("https://a.com/{}", "a".repeat(9000)), MediaKind::Image, None, None, none(), None).is_err()
+        );
         let injected = vec![header("Referer", "https://a.com/\r\nCookie: x")];
         assert!(check("https://a.com/i.png", MediaKind::Image, None, None, injected, None).is_err());
         let many = (0..17).map(|n| header("X-Any", &n.to_string())).collect();
@@ -339,7 +354,8 @@ mod tests {
         assert!(check_sign_in(page, vec![cookie(".evil.com")]).is_err());
         assert!(check_sign_in(page, Vec::new()).is_err());
         assert!(check_sign_in("file:///C:/x", vec![cookie(".instagram.com")]).is_err());
-        let mp3 = br#"{"type":"send","url":"https://a.com/v","kind":"video","pageUrl":null,"title":null,"preset":"mp3"}"#;
+        let mp3 =
+            br#"{"type":"send","url":"https://a.com/v","kind":"video","pageUrl":null,"title":null,"preset":"mp3"}"#;
         assert!(matches!(Request::parse(mp3).unwrap(), Request::Send { preset: Some(id), .. } if id == "mp3"));
         let ask = Request::parse(br#"{"type":"look","url":"https://a.com/"}"#).unwrap();
         assert_eq!(ask, Request::Look { url: "https://a.com/".into() });

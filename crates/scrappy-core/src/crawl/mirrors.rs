@@ -125,8 +125,10 @@ mod tests {
     fn keeps_a_mirror_across_restarts() {
         let dir = tempfile::tempdir().unwrap();
         let find = |url: &str, name: &str, kind| Find { url: url.into(), kind, name: name.into(), size: None };
-        let media =
-            vec![find("https://a.com/b.jpg", "b.jpg", FindKind::Image), find("https://a.com/v.mp4", "v.mp4", FindKind::Video)];
+        let media = vec![
+            find("https://a.com/b.jpg", "b.jpg", FindKind::Image),
+            find("https://a.com/v.mp4", "v.mp4", FindKind::Video),
+        ];
         let mirror = Mirror { url: "https://a.com/".into(), media, busy: true, ..Mirror::default() };
         let mirrors = Mirrors::default();
         mirrors.put("a.com", mirror);

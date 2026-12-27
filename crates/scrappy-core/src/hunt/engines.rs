@@ -63,7 +63,11 @@ pub(super) struct Bases {
 // ── Private helpers ───────────────────────
 impl Default for Bases {
     fn default() -> Self {
-        Self { duckduckgo: "https://duckduckgo.com".into(), bing: "https://www.bing.com".into(), yandex: "https://yandex.com".into() }
+        Self {
+            duckduckgo: "https://duckduckgo.com".into(),
+            bing: "https://www.bing.com".into(),
+            yandex: "https://yandex.com".into(),
+        }
     }
 }
 
@@ -96,7 +100,9 @@ fn attributes(html: &str, name: &str) -> Vec<String> {
     let (mut values, mut stack) = (Vec::new(), vec![dom.document.clone()]);
     while let Some(node) = stack.pop() {
         if let NodeData::Element { attrs, .. } = &node.data {
-            values.extend(attrs.borrow().iter().filter(|attr| &*attr.name.local == name).map(|attr| attr.value.to_string()));
+            values.extend(
+                attrs.borrow().iter().filter(|attr| &*attr.name.local == name).map(|attr| attr.value.to_string()),
+            );
         }
         stack.extend(node.children.borrow().iter().rev().cloned());
     }
@@ -112,7 +118,12 @@ fn duckduckgo_token(html: &str) -> Option<String> {
 /// A page of DuckDuckGo's image results (JSON): its results, and the address of the next page.
 fn duckduckgo_results(json: &str) -> (Vec<Hit>, Option<String>) {
     let value: Value = serde_json::from_str(json).unwrap_or_default();
-    let hits = value["results"].as_array().into_iter().flatten().filter_map(|result| hit(result["image"].as_str(), result["url"].as_str())).collect();
+    let hits = value["results"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|result| hit(result["image"].as_str(), result["url"].as_str()))
+        .collect();
     (hits, value["next"].as_str().map(String::from))
 }
 
@@ -171,10 +182,15 @@ fn address(base: &str, path: &str, pairs: &[(&str, &str)]) -> Result<Url, String
 async fn duckduckgo(client: &Client, base: &str, ask: &Ask<'_>) -> Result<Vec<Hit>, String> {
     const FAILED: &str = "DuckDuckGo didn't answer the image search. Try again in a while.";
     let Ask { query, want, requests, pause, stop } = *ask;
-    let (_, html) = get(client, address(base, "/", &[("q", query), ("iax", "images"), ("ia", "images")])?, None, FAILED).await?;
+    let (_, html) =
+        get(client, address(base, "/", &[("q", query), ("iax", "images"), ("ia", "images")])?, None, FAILED).await?;
     let token = duckduckgo_token(&html).ok_or(FAILED)?;
     let referer = format!("{base}/");
-    let mut next = address(base, "/i.js", &[("l", "wt-wt"), ("o", "json"), ("q", query), ("vqd", &token), ("f", ",,,,,"), ("p", "1")])?;
+    let mut next = address(
+        base,
+        "/i.js",
+        &[("l", "wt-wt"), ("o", "json"), ("q", query), ("vqd", &token), ("f", ",,,,,"), ("p", "1")],
+    )?;
     let mut hits = Vec::new();
     for request in 0..requests {
         tokio::time::sleep(pause).await;
@@ -203,7 +219,8 @@ async fn bing(client: &Client, base: &str, ask: &Ask<'_>) -> Result<Vec<Hit>, St
         }
         let first = (request * BING_PAGE).to_string();
         let count = BING_PAGE.to_string();
-        let url = address(base, "/images/async", &[("q", query), ("first", &first), ("count", &count), ("mmasync", "1")])?;
+        let url =
+            address(base, "/images/async", &[("q", query), ("first", &first), ("count", &count), ("mmasync", "1")])?;
         let html = match get(client, url, None, FAILED).await {
             Ok((_, html)) => html,
             Err(problem) if request == 0 => return Err(problem),
@@ -252,7 +269,12 @@ impl ImageEngine {
 
 /// Images from `engine` as `ask` says, stopping early when its `stop` says so. A request that fails after the first
 /// ends the search with what it found.
-pub(super) async fn search(client: &Client, bases: &Bases, engine: ImageEngine, ask: &Ask<'_>) -> Result<Vec<Hit>, String> {
+pub(super) async fn search(
+    client: &Client,
+    bases: &Bases,
+    engine: ImageEngine,
+    ask: &Ask<'_>,
+) -> Result<Vec<Hit>, String> {
     let ask = Ask { requests: ask.requests.clamp(1, MAX_REQUESTS), ..*ask };
     match engine {
         ImageEngine::DuckDuckGo => duckduckgo(client, &bases.duckduckgo, &ask).await,
@@ -263,7 +285,9 @@ pub(super) async fn search(client: &Client, bases: &Bases, engine: ImageEngine, 
 
 #[cfg(test)]
 mod tests {
-    use super::{Ask, Bases, Hit, ImageEngine, bing_results, duckduckgo_results, duckduckgo_token, search, yandex_results};
+    use super::{
+        Ask, Bases, Hit, ImageEngine, bing_results, duckduckgo_results, duckduckgo_token, search, yandex_results,
+    };
     use std::time::Duration;
 
     fn hit(image: &str, page: &str) -> Hit {
@@ -272,7 +296,10 @@ mod tests {
 
     #[test]
     fn reads_duckduckgo() {
-        assert_eq!(duckduckgo_token(r#"<script>DDG.deep.initialize('/d.js?q=x&vqd="4-1234567890"&p=1');</script>"#).as_deref(), Some("4-1234567890"));
+        assert_eq!(
+            duckduckgo_token(r#"<script>DDG.deep.initialize('/d.js?q=x&vqd="4-1234567890"&p=1');</script>"#).as_deref(),
+            Some("4-1234567890")
+        );
         assert_eq!(duckduckgo_token("<p>nothing</p>"), None);
         let json = r#"{"results": [
             {"image": "https://a.com/full.jpg", "url": "https://a.com/page", "thumbnail": "https://t.com/1"},
@@ -280,7 +307,13 @@ mod tests {
             {"image": "https://c.com/full.png"}
         ], "next": "i.js?q=cats&o=json&p=1&s=100"}"#;
         let (hits, next) = duckduckgo_results(json);
-        assert_eq!(hits, [hit("https://a.com/full.jpg", "https://a.com/page"), hit("https://c.com/full.png", "https://c.com/full.png")]);
+        assert_eq!(
+            hits,
+            [
+                hit("https://a.com/full.jpg", "https://a.com/page"),
+                hit("https://c.com/full.png", "https://c.com/full.png")
+            ]
+        );
         assert_eq!(next.as_deref(), Some("i.js?q=cats&o=json&p=1&s=100"));
         assert_eq!(duckduckgo_results("not json"), (Vec::new(), None));
     }
@@ -295,8 +328,17 @@ mod tests {
     #[test]
     fn reads_yandex() {
         let state = r#"{"initialState":{"serpList":{"items":{"entities":{"a1":{"alt":"Cat","origUrl":"https://a.com/cat.jpg","snippet":{"url":"https://a.com/wiki/Cat","domain":"a.com"}},"b2":{"origUrl":"https://b.com/dog.png"}}}},"other":[{"origUrl":"data:image/png;base64,AAAA"}]}}"#;
-        let html = format!(r#"<div class="Root" data-state="{}"></div><div data-state="{{&quot;form&quot;:{{}}}}"></div>"#, state.replace('"', "&quot;"));
-        assert_eq!(yandex_results(&html), [hit("https://a.com/cat.jpg", "https://a.com/wiki/Cat"), hit("https://b.com/dog.png", "https://b.com/dog.png")]);
+        let html = format!(
+            r#"<div class="Root" data-state="{}"></div><div data-state="{{&quot;form&quot;:{{}}}}"></div>"#,
+            state.replace('"', "&quot;")
+        );
+        assert_eq!(
+            yandex_results(&html),
+            [
+                hit("https://a.com/cat.jpg", "https://a.com/wiki/Cat"),
+                hit("https://b.com/dog.png", "https://b.com/dog.png")
+            ]
+        );
     }
 
     /// Proves the readers still match the engines: run with `cargo test -p scrappy-core -- --ignored` when one fails.
@@ -307,7 +349,9 @@ mod tests {
         let stop = || false;
         let ask = Ask { query: "red panda", want: 60, requests: 2, pause: Duration::from_millis(1500), stop: &stop };
         for engine in [ImageEngine::DuckDuckGo, ImageEngine::Bing, ImageEngine::Yandex] {
-            let hits = search(&client, &Bases::default(), engine, &ask).await.unwrap_or_else(|e| panic!("{}: {e}", engine.name()));
+            let hits = search(&client, &Bases::default(), engine, &ask)
+                .await
+                .unwrap_or_else(|e| panic!("{}: {e}", engine.name()));
             eprintln!("{}: {} images, first {:?}", engine.name(), hits.len(), hits.first());
             assert!(hits.len() >= 20, "{}: only {} images", engine.name(), hits.len());
         }

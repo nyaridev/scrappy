@@ -50,7 +50,8 @@ fn clean(field: &str, max: usize) -> bool {
 /// One line of a Netscape cookies file.
 fn line(cookie: &Cookie) -> String {
     let domain = cookie.domain.trim_start_matches('.');
-    let (domain, subdomains) = if cookie.host_only { (domain.to_string(), "FALSE") } else { (format!(".{domain}"), "TRUE") };
+    let (domain, subdomains) =
+        if cookie.host_only { (domain.to_string(), "FALSE") } else { (format!(".{domain}"), "TRUE") };
     let prefix = if cookie.http_only { "#HttpOnly_" } else { "" };
     let path = if cookie.path.starts_with('/') { cookie.path.as_str() } else { "/" };
     let secure = if cookie.secure { "TRUE" } else { "FALSE" };
@@ -145,7 +146,9 @@ mod tests {
     #[test]
     fn takes_only_the_sites_clean_cookies() {
         assert!(check_cookies("youtube.com", vec![cookie(".youtube.com", "SID", "a")]).is_ok());
-        assert!(check_cookies("youtube.com", vec![cookie(".google.com", "SID", "a")]).unwrap_err().contains("isn't for"));
+        assert!(
+            check_cookies("youtube.com", vec![cookie(".google.com", "SID", "a")]).unwrap_err().contains("isn't for")
+        );
         assert!(check_cookies("youtube.com", vec![cookie(".youtube.com", "SID", "a\tb")]).is_err());
         assert!(check_cookies("youtube.com", vec![cookie(".youtube.com", "SID", "a\nb")]).is_err());
         assert!(check_cookies("youtube.com", Vec::new()).unwrap_err().contains("Sign in"));

@@ -273,7 +273,13 @@ pub(super) fn relative(root: &Path, file: &Path) -> String {
 }
 
 /// Runs yt-dlp and returns the saved file and the bytes transferred.
-async fn fetch(toolbox: &Toolbox, order: &Order, info_file: &Path, base: &Path, job: &Job) -> Result<(PathBuf, u64), String> {
+async fn fetch(
+    toolbox: &Toolbox,
+    order: &Order,
+    info_file: &Path,
+    base: &Path,
+    job: &Job,
+) -> Result<(PathBuf, u64), String> {
     // Kept until this function returns, so the file is deleted when yt-dlp is done, stopped or failed.
     let cookie_file = order.cookies.as_deref().map(CookieFile::write).transpose()?;
     let mut command = engine::yt_dlp(toolbox)?;
@@ -309,7 +315,12 @@ async fn fetch(toolbox: &Toolbox, order: &Order, info_file: &Path, base: &Path, 
 
 /// Checks the file with ffprobe and re-encodes it when the preset needs that. Returns the final file and what it
 /// holds; without ffprobe the file is kept as it is.
-pub(super) async fn finish(toolbox: &Toolbox, preset: &Preset, file: PathBuf, job: &Job) -> Result<(PathBuf, Option<MediaInfo>), String> {
+pub(super) async fn finish(
+    toolbox: &Toolbox,
+    preset: &Preset,
+    file: PathBuf,
+    job: &Job,
+) -> Result<(PathBuf, Option<MediaInfo>), String> {
     let Some(ffprobe) = toolbox.program(Tool::Ffmpeg, "ffprobe") else {
         return Ok((file, None));
     };
@@ -430,7 +441,12 @@ pub(super) fn size_of(file: &Path) -> Option<u64> {
 }
 
 /// Adds a saved file to the catalog and returns its path relative to the library root.
-pub(super) fn record_file(root: &Path, file: &Path, found: Found<'_>, media: Option<MediaInfo>) -> Result<String, String> {
+pub(super) fn record_file(
+    root: &Path,
+    file: &Path,
+    found: Found<'_>,
+    media: Option<MediaInfo>,
+) -> Result<String, String> {
     let path = relative(root, file);
     let size = fs::metadata(file).map_or(0, |m| m.len());
     let record = library::Record {
@@ -450,13 +466,13 @@ pub(super) fn record_file(root: &Path, file: &Path, found: Found<'_>, media: Opt
 
 #[cfg(test)]
 mod tests {
-    use std::path::PathBuf;
     use super::{
-        Info, Order, Tally, Taken, collection, example_name, escape_template, into_videos, leftovers, named_like, parse_progress,
-        parse_size, place, relative, reserve, types_of,
+        Info, Order, Taken, Tally, collection, escape_template, example_name, into_videos, leftovers, named_like,
+        parse_progress, parse_size, place, relative, reserve, types_of,
     };
     use std::fs;
     use std::path::Path;
+    use std::path::PathBuf;
 
     #[test]
     fn reads_progress_lines() {
@@ -513,7 +529,8 @@ mod tests {
         let root = dir.path().to_path_buf();
         let (url, info_json, taken) = ("https://x.com/a/status/1".to_string(), json.to_string(), Taken::default());
         let (headers, cookies, site) = (Vec::new(), None, None);
-        let order = Order { root, url, preset, max_height: None, info_json, headers, cookies, taken, place: None, site };
+        let order =
+            Order { root, url, preset, max_height: None, info_json, headers, cookies, taken, place: None, site };
         let info = Info::parse(json).unwrap();
         let in_audio = dir.path().join(place(&order, &info));
         fs::create_dir_all(in_audio.parent().unwrap()).unwrap();

@@ -76,7 +76,12 @@ fn item_total(line: &str) -> Option<u64> {
 }
 
 /// yt-dlp saving into `folder` with the preset and the archive; the caller adds the link.
-fn command(toolbox: &Toolbox, order: &PlaylistOrder, folder: &Path, cookies: Option<&CookieFile>) -> Result<Command, String> {
+fn command(
+    toolbox: &Toolbox,
+    order: &PlaylistOrder,
+    folder: &Path,
+    cookies: Option<&CookieFile>,
+) -> Result<Command, String> {
     let mut command = engine::yt_dlp(toolbox)?;
     engine::add_cookies(&mut command, cookies);
     command
@@ -152,13 +157,16 @@ pub(super) async fn run(toolbox: &Toolbox, order: PlaylistOrder, job: &Job) -> R
             seen.lock().unwrap_or_else(PoisonError::into_inner).total = total;
             job.items(0, total, None);
             // Collected first: a lazy map here makes the job's future not `Send` (a known compiler limit).
-            let runs: Vec<_> = links.iter().map(|link| {
-                let command = command(toolbox, &order, &folder, cookie_file.as_ref()).map(|mut command| {
-                    command.args(["--", link]);
-                    command
-                });
-                run_one(command, &order.slots, &seen, job)
-            }).collect();
+            let runs: Vec<_> = links
+                .iter()
+                .map(|link| {
+                    let command = command(toolbox, &order, &folder, cookie_file.as_ref()).map(|mut command| {
+                        command.args(["--", link]);
+                        command
+                    });
+                    run_one(command, &order.slots, &seen, job)
+                })
+                .collect();
             // No more waiting than there are slots, so a long list doesn't line up ahead of downloads queued after it.
             stream::iter(runs).buffer_unordered(order.slots.size().max(1)).collect::<Vec<()>>().await;
         }
@@ -202,7 +210,8 @@ mod tests {
 
     #[test]
     fn takes_the_first_web_links() {
-        let links = ["https://youtu.be/a", "file:///etc/passwd", "https://youtu.be/b", "https://youtu.be/c"].map(String::from);
+        let links =
+            ["https://youtu.be/a", "file:///etc/passwd", "https://youtu.be/b", "https://youtu.be/c"].map(String::from);
         assert_eq!(picked(&links, Some(2)).unwrap(), ["https://youtu.be/a", "https://youtu.be/b"]);
         assert_eq!(picked(&links, None).unwrap().len(), 3);
         assert!(picked(&[], None).is_err());

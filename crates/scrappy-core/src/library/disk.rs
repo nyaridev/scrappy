@@ -88,8 +88,10 @@ fn list(root: &Path) -> Result<Vec<DiskFile>, String> {
                 }
             } else if kind.is_file() && !left_out(relative) {
                 let meta = entry.metadata().ok();
-                let modified =
-                    meta.as_ref().and_then(|meta| meta.modified().ok()).and_then(|time| time.duration_since(UNIX_EPOCH).ok());
+                let modified = meta
+                    .as_ref()
+                    .and_then(|meta| meta.modified().ok())
+                    .and_then(|time| time.duration_since(UNIX_EPOCH).ok());
                 files.push(DiskFile {
                     path: relative.to_string_lossy().replace('\\', "/"),
                     bytes: meta.map_or(0, |meta| meta.len()),
@@ -117,7 +119,8 @@ fn watch(root: &Path, state: Weak<Mutex<State>>, on_change: OnChange) -> Option<
         lock(&state).files = None;
         on_change();
     };
-    let mut debouncer = new_debouncer(QUIET, handler).map_err(|e| tracing::warn!("The library watcher didn't start: {e}")).ok()?;
+    let mut debouncer =
+        new_debouncer(QUIET, handler).map_err(|e| tracing::warn!("The library watcher didn't start: {e}")).ok()?;
     if let Err(error) = debouncer.watcher().watch(root, RecursiveMode::Recursive) {
         tracing::warn!("The library folder isn't watched: {error}");
         return None;
@@ -171,9 +174,13 @@ mod tests {
     fn leaves_out_what_the_gallery_doesnt_show() {
         let out = |path: &str| left_out(Path::new(path));
         assert!(!out("Images/cats/a.png") && !out("Videos/x.mp4"));
-        assert!(out(".scrappy/library.db") && out(".scrappy/thumbs/a.jpg") && out("Videos/x.mp4.part") && out("a.ytdl"));
+        assert!(
+            out(".scrappy/library.db") && out(".scrappy/thumbs/a.jpg") && out("Videos/x.mp4.part") && out("a.ytdl")
+        );
         assert!(!out("Sites/a.com/index.html") && !out("Sites/a.com/_pages/blog-post.html"));
-        assert!(out("Sites/a.com/css/site.css") && out("Sites/a.com/blog/index.html") && out("Sites/a.com/_pages/x.png"));
+        assert!(
+            out("Sites/a.com/css/site.css") && out("Sites/a.com/blog/index.html") && out("Sites/a.com/_pages/x.png")
+        );
     }
 
     #[test]
@@ -198,10 +205,7 @@ mod tests {
         while changes.load(Ordering::SeqCst) == 0 && started.elapsed() < Duration::from_secs(10) {
             std::thread::sleep(Duration::from_millis(50));
         }
-        assert!(
-            changes.load(Ordering::SeqCst) > 0,
-            "the watcher saw the change"
-        );
+        assert!(changes.load(Ordering::SeqCst) > 0, "the watcher saw the change");
         assert_eq!(paths(&disk), ["Images/a/two.png"]);
     }
 }

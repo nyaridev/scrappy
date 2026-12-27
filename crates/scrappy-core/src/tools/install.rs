@@ -10,8 +10,8 @@ use sha2::{Digest, Sha256};
 use tokio::io::AsyncWriteExt;
 
 use super::manifest::{self, Archive, Tool};
-use crate::net;
 use crate::jobs::{Job, JobPhase};
+use crate::net;
 
 // ── Constants ─────────────────────────────
 /// Downloads land here first and are deleted after unpacking.

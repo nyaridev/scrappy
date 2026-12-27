@@ -48,7 +48,13 @@ fn luminance_table(file: &mut BufReader<File>) -> Option<Vec<u32>> {
             let size = if wide { 128 } else { 64 };
             let values = table.get(1..1 + size)?;
             if id == 0 {
-                let read = |i: usize| if wide { u32::from(u16::from_be_bytes([values[2 * i], values[2 * i + 1]])) } else { u32::from(values[i]) };
+                let read = |i: usize| {
+                    if wide {
+                        u32::from(u16::from_be_bytes([values[2 * i], values[2 * i + 1]]))
+                    } else {
+                        u32::from(values[i])
+                    }
+                };
                 return Some((0..64).map(read).collect());
             }
             table = &table[1 + size..];
@@ -98,7 +104,8 @@ mod tests {
     #[test]
     fn similar_pictures_get_close_hashes() {
         let dir = tempfile::tempdir().unwrap();
-        let (big, small, other) = (dir.path().join("big.png"), dir.path().join("small.jpg"), dir.path().join("other.png"));
+        let (big, small, other) =
+            (dir.path().join("big.png"), dir.path().join("small.jpg"), dir.path().join("other.png"));
         picture(800, 600).save_with_format(&big, ImageFormat::Png).unwrap();
         let resized = image::imageops::resize(&picture(800, 600), 400, 300, image::imageops::FilterType::Triangle);
         JpegEncoder::new_with_quality(File::create(&small).unwrap(), 70).encode_image(&resized).unwrap();
@@ -118,7 +125,9 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         for quality in [40, 75, 95] {
             let file = dir.path().join(format!("q{quality}.jpg"));
-            JpegEncoder::new_with_quality(File::create(&file).unwrap(), quality).encode_image(&picture(64, 64)).unwrap();
+            JpegEncoder::new_with_quality(File::create(&file).unwrap(), quality)
+                .encode_image(&picture(64, 64))
+                .unwrap();
             let estimate = jpeg_quality(&file).unwrap();
             assert!(estimate.abs_diff(quality) <= 2, "{quality} read as {estimate}");
         }

@@ -140,7 +140,8 @@ fn checked(id: &str, file: PackFile) -> Result<Pack, String> {
     if !file.web && sites.is_empty() {
         return Err("It has no sites and doesn't search the web.".into());
     }
-    let off = file.off.iter().map(|site| site.trim().to_ascii_lowercase()).filter(|site| sites.contains(site)).collect();
+    let off =
+        file.off.iter().map(|site| site.trim().to_ascii_lowercase()).filter(|site| sites.contains(site)).collect();
     Ok(Pack { id: id.to_string(), name, group, web: file.web, sites, off, built_in: false })
 }
 
@@ -151,7 +152,8 @@ fn is_built_in(id: &str) -> bool {
 
 /// An id for a new pack made from its name: lowercase letters and digits joined by `-` (`My cats!` → `my-cats`).
 fn id_from(name: &str) -> String {
-    let words: String = name.chars().map(|c| if c.is_ascii_alphanumeric() { c.to_ascii_lowercase() } else { ' ' }).collect();
+    let words: String =
+        name.chars().map(|c| if c.is_ascii_alphanumeric() { c.to_ascii_lowercase() } else { ' ' }).collect();
     let id: String = words.split_whitespace().collect::<Vec<_>>().join("-").chars().take(MAX_ID).collect();
     let id = id.trim_end_matches('-');
     if id.is_empty() { "pack".into() } else { id.to_string() }
@@ -161,14 +163,22 @@ fn id_from(name: &str) -> String {
 /// it as `<id>.toml` in `dir`.
 fn write(dir: &Path, pack: Pack) -> Result<(), String> {
     let names = |sites: &[String]| sites.iter().map(|site| site_name(site)).collect();
-    let file = PackFile { name: pack.name, group: pack.group, web: pack.web, sites: names(&pack.sites), off: names(&pack.off) };
+    let file = PackFile {
+        name: pack.name,
+        group: pack.group,
+        web: pack.web,
+        sites: names(&pack.sites),
+        off: names(&pack.off),
+    };
     let pack = checked(&pack.id, file)?;
     let file = PackFile { name: pack.name, group: pack.group, web: pack.web, sites: pack.sites, off: pack.off };
     let text = toml::to_string(&file).map_err(|e| format!("Can't write the pack: {e}"))?;
     let path = dir.join(format!("{}.toml", pack.id));
     // Written beside it, then renamed: a pack is never left half-written.
     let part = path.with_extension("toml.part");
-    std::fs::write(&part, text).and_then(|()| std::fs::rename(&part, &path)).map_err(|e| format!("Can't save the pack: {e}"))
+    std::fs::write(&part, text)
+        .and_then(|()| std::fs::rename(&part, &path))
+        .map_err(|e| format!("Can't save the pack: {e}"))
 }
 
 /// Reads one pack and checks its sites.
@@ -281,22 +291,46 @@ mod tests {
     #[test]
     fn reads_the_users_packs() {
         let dir = tempfile::tempdir().unwrap();
-        std::fs::write(dir.path().join("games.toml"), "name = \"Mine\"\nweb = false\nsites = [\"Metin2.Fandom.com\"]\n").unwrap();
+        std::fs::write(
+            dir.path().join("games.toml"),
+            "name = \"Mine\"\nweb = false\nsites = [\"Metin2.Fandom.com\"]\n",
+        )
+        .unwrap();
         std::fs::write(dir.path().join("broken.toml"), "name = 3").unwrap();
         std::fs::write(dir.path().join("notes.txt"), "not a pack").unwrap();
         let all = packs(Some(dir.path()));
         let games = all.packs.iter().find(|pack| pack.id == "games").unwrap();
         // A copy of a built-in pack keeps the built-in name (ADR-0028).
-        assert_eq!((games.name.as_str(), games.sites[0].as_str(), games.built_in), ("Games", "metin2.fandom.com", true));
+        assert_eq!(
+            (games.name.as_str(), games.sites[0].as_str(), games.built_in),
+            ("Games", "metin2.fandom.com", true)
+        );
         // A copy of a built-in pack that names no group stays under the built-in one's.
         assert_eq!(games.group.as_deref(), Some("Entertainment"));
-        assert_eq!(parse("x", "name = \"X\"
+        assert_eq!(
+            parse(
+                "x",
+                "name = \"X\"
 group = \" Mine \"
 sites = [\"a.com\"]
-").unwrap().group.as_deref(), Some("Mine"));
-        assert_eq!(parse("x", "name = \"X\"
+"
+            )
+            .unwrap()
+            .group
+            .as_deref(),
+            Some("Mine")
+        );
+        assert_eq!(
+            parse(
+                "x",
+                "name = \"X\"
 sites = [\"a.com\"]
-").unwrap().group, None);
+"
+            )
+            .unwrap()
+            .group,
+            None
+        );
         assert_eq!(all.problems.len(), 1);
         assert!(all.problems[0].starts_with("broken.toml"));
         assert!(parse("x", "name = \"X\"\nsites = [\"https://a.com/\"]\n").is_err());
@@ -350,7 +384,10 @@ sites = [\"a.com\"]
 
         let all = packs(Some(dir.path()));
         let mine = all.packs.iter().find(|pack| pack.id == "my-cats").unwrap();
-        assert_eq!((mine.name.as_str(), mine.sites[0].as_str(), mine.built_in, mine.group.as_deref()), ("My cats!", "example.com", false, None));
+        assert_eq!(
+            (mine.name.as_str(), mine.sites[0].as_str(), mine.built_in, mine.group.as_deref()),
+            ("My cats!", "example.com", false, None)
+        );
 
         // Renaming the user's own pack works; a built-in one keeps its name.
         let renamed = save(dir.path(), Pack { name: "Kittens".into(), ..mine.clone() }).unwrap();

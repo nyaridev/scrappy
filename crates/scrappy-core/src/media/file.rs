@@ -12,9 +12,9 @@ use tokio::io::AsyncWriteExt;
 
 use super::download::{Taken, relative, reserve};
 use super::engine;
-use crate::net;
 use crate::jobs::{Job, JobPhase};
 use crate::library::{self, template};
+use crate::net;
 use crate::vault;
 
 // ── Constants ─────────────────────────────
@@ -289,10 +289,8 @@ mod tests {
         };
         let results = Arc::new(Mutex::new(Vec::new()));
         let jobs = Jobs::new(Arc::new(|_| {}));
-        let (page, picture) = (
-            order(format!("{address}wiki/File:Cat.png")),
-            order(format!("{address}images/Cat.png/revision/latest")),
-        );
+        let (page, picture) =
+            (order(format!("{address}wiki/File:Cat.png")), order(format!("{address}images/Cat.png/revision/latest")));
         let sink = results.clone();
         jobs.start(move |job| async move {
             let first = run(page, &job).await;
@@ -324,7 +322,8 @@ mod tests {
         assert_eq!(name_of("https://a.com/media/abc123/").as_deref(), Some("abc123"));
         assert_eq!(name_of("https://a.com/"), None);
         assert_eq!(name_of("https://a.com/%FF%FE.png"), None);
-        let wiki = "https://static.wikia.nocookie.net/w/images/a/ab/Sword.png/revision/latest/scale-to-width-down/50?cb=1";
+        let wiki =
+            "https://static.wikia.nocookie.net/w/images/a/ab/Sword.png/revision/latest/scale-to-width-down/50?cb=1";
         assert_eq!(name_of(wiki).as_deref(), Some("Sword"));
         let logo = "https://static.wikia.nocookie.net/w/images/3/39/Site-community-image/revision/latest?cb=1";
         assert_eq!(name_of(logo).as_deref(), Some("Site-community-image"));

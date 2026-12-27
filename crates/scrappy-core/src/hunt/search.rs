@@ -51,7 +51,12 @@ fn read(html: &str) -> Results {
         Settings {
             element_content_handlers: vec![
                 element!("a.result__a[href]", |el| {
-                    if let Some(link) = el.get_attribute("href").as_deref().map(|href| href.replace("&amp;", "&")).and_then(|href| result_link(&href)) {
+                    if let Some(link) = el
+                        .get_attribute("href")
+                        .as_deref()
+                        .map(|href| href.replace("&amp;", "&"))
+                        .and_then(|href| result_link(&href))
+                    {
                         let mut links = links.borrow_mut();
                         if !links.contains(&link) {
                             links.push(link);
@@ -65,7 +70,10 @@ fn read(html: &str) -> Results {
                 }),
                 element!("form input[type=hidden][name]", |el| {
                     if let Some(form) = forms.borrow_mut().last_mut() {
-                        form.push((el.get_attribute("name").unwrap_or_default(), el.get_attribute("value").unwrap_or_default()));
+                        form.push((
+                            el.get_attribute("name").unwrap_or_default(),
+                            el.get_attribute("value").unwrap_or_default(),
+                        ));
                     }
                     Ok(())
                 }),
@@ -76,8 +84,14 @@ fn read(html: &str) -> Results {
     );
     let _ = rewriter.write(html.as_bytes());
     let _ = rewriter.end();
-    let offset = |form: &Vec<(String, String)>| form.iter().find(|(name, _)| name == "s").and_then(|(_, value)| value.parse::<u32>().ok());
-    let next = forms.into_inner().into_iter().filter(|form| offset(form).is_some_and(|s| s > 0)).max_by_key(|form| offset(form));
+    let offset = |form: &Vec<(String, String)>| {
+        form.iter().find(|(name, _)| name == "s").and_then(|(_, value)| value.parse::<u32>().ok())
+    };
+    let next = forms
+        .into_inner()
+        .into_iter()
+        .filter(|form| offset(form).is_some_and(|s| s > 0))
+        .max_by_key(|form| offset(form));
     Results { links: links.into_inner(), next }
 }
 
@@ -91,11 +105,25 @@ fn form(pairs: &[(String, String)]) -> String {
 // ── Public API ────────────────────────────
 /// Up to `want` result pages for `query` from the search page at `engine`, in its order. Stops early when `stop`
 /// says so.
-pub async fn search(client: &Client, engine: &str, query: &str, want: usize, stop: &(dyn Fn() -> bool + Sync)) -> Result<Vec<String>, String> {
+pub async fn search(
+    client: &Client,
+    engine: &str,
+    query: &str,
+    want: usize,
+    stop: &(dyn Fn() -> bool + Sync),
+) -> Result<Vec<String>, String> {
     let mut first = Url::parse(engine).map_err(|e| e.to_string())?;
     first.query_pairs_mut().append_pair("q", query);
     let failed = |_: reqwest::Error| REFUSED.to_string();
-    let mut html = client.get(first).send().await.and_then(|r| r.error_for_status()).map_err(failed)?.text().await.map_err(failed)?;
+    let mut html = client
+        .get(first)
+        .send()
+        .await
+        .and_then(|r| r.error_for_status())
+        .map_err(failed)?
+        .text()
+        .await
+        .map_err(failed)?;
     let mut found: Vec<String> = Vec::new();
     for page in 0..MAX_RESULT_PAGES {
         let results = read(&html);

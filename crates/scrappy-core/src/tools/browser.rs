@@ -38,9 +38,8 @@ const ON_PATH: &[&str] = &[
 // ── Public API ────────────────────────────
 /// The first installed Chrome, Brave or Edge, in that order.
 pub fn browser() -> Option<PathBuf> {
-    let windows = WINDOWS
-        .iter()
-        .filter_map(|(var, program)| std::env::var_os(var).map(|dir| PathBuf::from(dir).join(program)));
+    let windows =
+        WINDOWS.iter().filter_map(|(var, program)| std::env::var_os(var).map(|dir| PathBuf::from(dir).join(program)));
     let macos = MACOS.iter().map(PathBuf::from);
     windows.chain(macos).find(|path| path.is_file()).or_else(|| ON_PATH.iter().find_map(|name| on_path(name)))
 }

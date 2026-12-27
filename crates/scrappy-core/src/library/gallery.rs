@@ -278,56 +278,26 @@ mod tests {
         add(root, "Videos/b/gone.mp4", "video", "b", 50);
         let disk = Disk::new(Arc::new(|| {}));
         let names = |query: &GalleryQuery| {
-            page(root, &disk, query)
-                .unwrap()
-                .items
-                .into_iter()
-                .map(|item| item.name)
-                .collect::<Vec<_>>()
+            page(root, &disk, query).unwrap().items.into_iter().map(|item| item.name).collect::<Vec<_>>()
         };
 
         assert_eq!(
             names(&query(GallerySort::Name)),
-            [
-                "added by hand.mkv",
-                "Apple 100%.mp4",
-                "mango_1.mp4",
-                "zebra.jpg"
-            ]
+            ["added by hand.mkv", "Apple 100%.mp4", "mango_1.mp4", "zebra.jpg"]
         );
         assert_eq!(names(&query(GallerySort::Largest))[0], "Apple 100%.mp4");
-        let videos = GalleryQuery {
-            kind: Some("video".into()),
-            ..query(GallerySort::Name)
-        };
-        assert_eq!(
-            names(&videos),
-            ["added by hand.mkv", "mango_1.mp4"],
-            "the catalog's kind wins (social)"
-        );
-        let percent = GalleryQuery {
-            search: Some("100%".into()),
-            ..query(GallerySort::Name)
-        };
+        let videos = GalleryQuery { kind: Some("video".into()), ..query(GallerySort::Name) };
+        assert_eq!(names(&videos), ["added by hand.mkv", "mango_1.mp4"], "the catalog's kind wins (social)");
+        let percent = GalleryQuery { search: Some("100%".into()), ..query(GallerySort::Name) };
         assert_eq!(names(&percent), ["Apple 100%.mp4"]);
-        let folder = GalleryQuery {
-            folder: Some("Videos/b".into()),
-            ..query(GallerySort::Name)
-        };
+        let folder = GalleryQuery { folder: Some("Videos/b".into()), ..query(GallerySort::Name) };
         assert_eq!(names(&folder), ["added by hand.mkv", "Apple 100%.mp4", "mango_1.mp4"]);
         let prefix = GalleryQuery { folder: Some("Videos/".into()), ..query(GallerySort::Name) };
         assert!(names(&prefix).is_empty(), "a folder is matched whole, not as text");
 
-        let second = GalleryQuery {
-            offset: 1,
-            limit: 1,
-            ..query(GallerySort::Name)
-        };
+        let second = GalleryQuery { offset: 1, limit: 1, ..query(GallerySort::Name) };
         let found = page(root, &disk, &second).unwrap();
-        assert_eq!(
-            (found.total, found.items.len(), found.items[0].name.as_str()),
-            (4, 1, "Apple 100%.mp4")
-        );
+        assert_eq!((found.total, found.items.len(), found.items[0].name.as_str()), (4, 1, "Apple 100%.mp4"));
         assert_eq!(found.kinds, ["image", "social", "video"]);
         let folders: Vec<_> = found.folders.iter().map(|folder| (folder.path.as_str(), folder.files)).collect();
         assert_eq!(folders, [("Images", 1), ("Images/a", 1), ("Videos", 3), ("Videos/b", 3)]);

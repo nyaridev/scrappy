@@ -21,7 +21,7 @@ use serde_json::Value;
 use ts_rs::TS;
 
 use super::find::{Find, FindKind, Found, Seen, classify};
-use super::keep::{Kept, Keeper, Wanted};
+use super::keep::{Keeper, Kept, Wanted};
 use crate::jobs::{Job, JobId, Jobs};
 use crate::media::{DownloadSource, Downloads, Row};
 use crate::{net, tools, vault};
@@ -119,9 +119,14 @@ pub struct Scans {
 /// A response's size: the total of a range answer (`bytes 0-1/1234`), else its length.
 fn size_of(headers: &Value) -> Option<u64> {
     let header = |name: &str| {
-        headers.as_object()?.iter().find(|(key, _)| key.eq_ignore_ascii_case(name)).and_then(|(_, value)| value.as_str())
+        headers
+            .as_object()?
+            .iter()
+            .find(|(key, _)| key.eq_ignore_ascii_case(name))
+            .and_then(|(_, value)| value.as_str())
     };
-    let total = header("content-range").and_then(|range| range.rsplit_once('/')).and_then(|(_, total)| total.parse().ok());
+    let total =
+        header("content-range").and_then(|range| range.rsplit_once('/')).and_then(|(_, total)| total.parse().ok());
     total.or_else(|| header("content-length").and_then(|length| length.trim().parse().ok()))
 }
 
@@ -216,7 +221,12 @@ async fn scan_with(
         .user_data_dir(profile.path())
         .new_headless_mode()
         .launch_timeout(LAUNCH_TIMEOUT)
-        .args(["--mute-audio", "--no-first-run", "--no-default-browser-check", "--autoplay-policy=no-user-gesture-required"])
+        .args([
+            "--mute-audio",
+            "--no-first-run",
+            "--no-default-browser-check",
+            "--autoplay-policy=no-user-gesture-required",
+        ])
         // Chrome names `socks5h` (names resolved by the proxy) `socks5`, which it always resolves there.
         .args(net::proxy().map(|proxy| format!("--proxy-server={}", proxy.replacen("socks5h://", "socks5://", 1))))
         .build()?;

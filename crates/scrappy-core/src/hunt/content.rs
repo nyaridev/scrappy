@@ -25,13 +25,23 @@ use crate::grab::{FindKind, classify};
 // ── Constants ─────────────────────────────
 /// Never content.
 const JUNK_TAGS: &[&str] = &[
-    "script", "style", "template", "iframe", "nav", "aside", "form", "button", "select", "textarea", "dialog", "object",
-    "embed", "canvas", "video", "audio",
+    "script", "style", "template", "iframe", "nav", "aside", "form", "button", "select", "textarea", "dialog",
+    "object", "embed", "canvas", "video", "audio",
 ];
 /// Page chrome, unless inside an article or the main block (an article's header holds its title picture).
 const EDGE_TAGS: &[&str] = &["header", "footer"];
-const JUNK_ROLES: &[&str] =
-    &["navigation", "banner", "contentinfo", "complementary", "menu", "menubar", "search", "dialog", "alert", "toolbar"];
+const JUNK_ROLES: &[&str] = &[
+    "navigation",
+    "banner",
+    "contentinfo",
+    "complementary",
+    "menu",
+    "menubar",
+    "search",
+    "dialog",
+    "alert",
+    "toolbar",
+];
 /// Blocks whose text counts as content.
 const PARAGRAPHS: &[&str] = &["p", "pre", "td", "blockquote", "dd", "figcaption"];
 /// Attributes that hold a full-size picture.
@@ -54,7 +64,8 @@ static NEGATIVE: LazyLock<Regex> = LazyLock::new(|| {
         .expect("a valid pattern")
 });
 static POSITIVE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?i)article|content|entry|post|main|body|story|gallery|blog|wiki|mw-parser|prose").expect("a valid pattern")
+    Regex::new(r"(?i)article|content|entry|post|main|body|story|gallery|blog|wiki|mw-parser|prose")
+        .expect("a valid pattern")
 });
 static CHROME: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?i)(^|[^a-z])(logo|logos|icon|icons|avatar|avatars|emoji|emoticon|sprite|spinner|loader|loading|badge|pixel|spacer|blank|placeholder|tracking|gravatar|favicon|flag|flags)([^a-z]|$)")
@@ -117,7 +128,9 @@ fn tag(node: &Handle) -> Option<&str> {
 
 fn attr(node: &Handle, key: &str) -> Option<String> {
     match &node.data {
-        NodeData::Element { attrs, .. } => attrs.borrow().iter().find(|a| &*a.name.local == key).map(|a| a.value.to_string()),
+        NodeData::Element { attrs, .. } => {
+            attrs.borrow().iter().find(|a| &*a.name.local == key).map(|a| a.value.to_string())
+        }
         _ => None,
     }
 }
@@ -182,7 +195,8 @@ fn is_junk(page: &Page, node: &Handle, in_article: bool) -> bool {
 
 /// A picture of the page's chrome: named like it, or declared small.
 fn is_chrome(node: &Handle) -> bool {
-    let named = ["src", "class", "id", "alt"].iter().filter_map(|key| attr(node, key)).any(|value| CHROME.is_match(&value));
+    let named =
+        ["src", "class", "id", "alt"].iter().filter_map(|key| attr(node, key)).any(|value| CHROME.is_match(&value));
     let side = |key: &str| attr(node, key).and_then(|value| value.trim().trim_end_matches("px").parse::<f64>().ok());
     named || [side("width"), side("height")].into_iter().flatten().any(|side| side < f64::from(MIN_SIDE))
 }
@@ -198,12 +212,19 @@ fn initial(node: &Handle) -> f64 {
         _ => 0.0,
     };
     let names = names(node);
-    let by_name = if POSITIVE.is_match(&names) { 25.0 } else { 0.0 } - if NEGATIVE.is_match(&names) { 25.0 } else { 0.0 };
+    let by_name =
+        if POSITIVE.is_match(&names) { 25.0 } else { 0.0 } - if NEGATIVE.is_match(&names) { 25.0 } else { 0.0 };
     by_tag + by_name
 }
 
 /// Scores blocks: each paragraph and content-sized picture gives points to the blocks around it, less the further out.
-fn score(page: &Page, node: &Handle, ancestors: &mut Vec<Handle>, in_article: bool, scores: &mut HashMap<*const Node, (Handle, f64)>) {
+fn score(
+    page: &Page,
+    node: &Handle,
+    ancestors: &mut Vec<Handle>,
+    in_article: bool,
+    scores: &mut HashMap<*const Node, (Handle, f64)>,
+) {
     let Some(name) = tag(node) else {
         node.children.borrow().iter().for_each(|child| score(page, child, ancestors, in_article, scores));
         return;
@@ -213,7 +234,9 @@ fn score(page: &Page, node: &Handle, ancestors: &mut Vec<Handle>, in_article: bo
     }
     let stats = page.stats.get(&id_of(node)).copied().unwrap_or_default();
     let points = match name {
-        _ if PARAGRAPHS.contains(&name) && stats.text >= MIN_TEXT => Some(1.0 + stats.commas as f64 + (stats.text as f64 / 100.0).min(3.0)),
+        _ if PARAGRAPHS.contains(&name) && stats.text >= MIN_TEXT => {
+            Some(1.0 + stats.commas as f64 + (stats.text as f64 / 100.0).min(3.0))
+        }
         "img" if !is_chrome(node) => Some(PICTURE_POINTS),
         _ => None,
     };
@@ -241,9 +264,13 @@ fn content_roots(page: &Page, document: &Handle) -> Vec<Handle> {
         let stats = page.stats.get(&id_of(node)).copied().unwrap_or_default();
         if stats.text == 0 { 0.0 } else { stats.links as f64 / stats.text as f64 }
     };
-    let finals: HashMap<*const Node, (Handle, f64)> =
-        scores.into_iter().map(|(key, (node, score))| (key, (node.clone(), score * (1.0 - link_density(&node))))).collect();
-    let Some((best, top)) = finals.values().max_by(|a, b| a.1.total_cmp(&b.1)).cloned() else { return vec![document.clone()] };
+    let finals: HashMap<*const Node, (Handle, f64)> = scores
+        .into_iter()
+        .map(|(key, (node, score))| (key, (node.clone(), score * (1.0 - link_density(&node)))))
+        .collect();
+    let Some((best, top)) = finals.values().max_by(|a, b| a.1.total_cmp(&b.1)).cloned() else {
+        return vec![document.clone()];
+    };
     if top < MIN_SCORE {
         return vec![document.clone()];
     }
@@ -255,7 +282,9 @@ fn content_roots(page: &Page, document: &Handle) -> Vec<Handle> {
         .children
         .borrow()
         .iter()
-        .filter(|child| Rc::ptr_eq(child, &best) || finals.get(&id_of(child)).is_some_and(|(_, score)| *score >= close.max(10.0)))
+        .filter(|child| {
+            Rc::ptr_eq(child, &best) || finals.get(&id_of(child)).is_some_and(|(_, score)| *score >= close.max(10.0))
+        })
         .cloned()
         .collect()
 }
@@ -346,14 +375,19 @@ fn collect(page: &Page, node: &Handle, in_article: bool, kinds: &[ImageKind], fo
             }
         }
         "svg" => {
-            if on(ImageKind::Inline) && !is_chrome(node) && let Some(data) = svg_data(node) {
+            if on(ImageKind::Inline)
+                && !is_chrome(node)
+                && let Some(data) = svg_data(node)
+            {
                 add(&data, ImageKind::Inline);
             }
             return;
         }
         _ => {}
     }
-    if on(ImageKind::Background) && let Some(style) = attr(node, "style") {
+    if on(ImageKind::Background)
+        && let Some(style) = attr(node, "style")
+    {
         for link in CSS_URL.captures_iter(&style).map(|found| found[1].to_string()) {
             add(&link, ImageKind::Background);
         }
@@ -374,11 +408,18 @@ fn find_all(node: &Handle, name: &str, out: &mut Vec<Handle>) {
 /// The images in the content of the page at `url`, of the `kinds` switched on, each once, in page order. The
 /// preview picture comes first; inline images come as `data:` URLs.
 pub fn images(url: &Url, html: &str, kinds: &[ImageKind]) -> Vec<Found> {
-    let options = ParseOpts { tree_builder: TreeBuilderOpts { scripting_enabled: false, ..TreeBuilderOpts::default() }, ..ParseOpts::default() };
+    let options = ParseOpts {
+        tree_builder: TreeBuilderOpts { scripting_enabled: false, ..TreeBuilderOpts::default() },
+        ..ParseOpts::default()
+    };
     let dom = parse_document(RcDom::default(), options).one(html);
     let mut bases = Vec::new();
     find_all(&dom.document, "base", &mut bases);
-    let base = bases.first().and_then(|base| attr(base, "href")).and_then(|href| url.join(&href).ok()).unwrap_or_else(|| url.clone());
+    let base = bases
+        .first()
+        .and_then(|base| attr(base, "href"))
+        .and_then(|href| url.join(&href).ok())
+        .unwrap_or_else(|| url.clone());
     let mut stats = HashMap::new();
     let total = measure(&dom.document, &mut stats).text;
     let page = Page { base, stats, total };
@@ -450,7 +491,10 @@ mod tests {
         let mut kept = urls(&found);
         let svg = kept.iter().position(|url| url.starts_with("data:image/svg+xml")).expect("the inline drawing");
         kept.remove(svg);
-        assert_eq!(kept, ["/share.jpg", "/img/dragon-big.jpg", "/img/lazy.jpg", "/img/full.png", "/img/thumb.png", "/img/back.webp"]);
+        assert_eq!(
+            kept,
+            ["/share.jpg", "/img/dragon-big.jpg", "/img/lazy.jpg", "/img/full.png", "/img/thumb.png", "/img/back.webp"]
+        );
         assert_eq!(found.iter().filter(|found| found.url.starts_with("data:")).count(), 1, "the 16px icon isn't kept");
     }
 
@@ -478,6 +522,9 @@ mod tests {
         let html = r#"<body><img src="/a.jpg"><nav><img src="/menu.jpg"></nav></body>"#;
         assert_eq!(urls(&images(&Url::parse("https://example.com/").unwrap(), html, &[ImageKind::Img])), ["/a.jpg"]);
         assert_eq!(largest("a.jpg 1x, b.jpg 2x").as_deref(), Some("b.jpg"));
-        assert_eq!(largest("https://c.net/w_300,h_200/a.jpg 300w, https://c.net/w_900,h_600/a.jpg 900w").as_deref(), Some("https://c.net/w_900,h_600/a.jpg"));
+        assert_eq!(
+            largest("https://c.net/w_300,h_200/a.jpg 300w, https://c.net/w_900,h_600/a.jpg 900w").as_deref(),
+            Some("https://c.net/w_900,h_600/a.jpg")
+        );
     }
 }

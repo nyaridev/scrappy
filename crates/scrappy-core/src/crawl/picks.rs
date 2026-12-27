@@ -111,10 +111,7 @@ async fn save(
 ) -> Result<u64, String> {
     let mirror = mirrors.get(root, site)?;
     let dir = root.join(&mirror.folder);
-    let client = net::client()
-        .read_timeout(READ_TIMEOUT)
-        .build()
-        .map_err(|e| format!("Can't start saving: {e}"))?;
+    let client = net::client().read_timeout(READ_TIMEOUT).build().map_err(|e| format!("Can't start saving: {e}"))?;
     let total = picks.len() as u64;
     let mut waiting = picks.into_iter();
     let mut fetches = JoinSet::new();

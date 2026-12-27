@@ -42,7 +42,9 @@ pub enum Kept {
     Known,
     /// A video over the most a mirror saves.
     Big,
-    Failed { message: String },
+    Failed {
+        message: String,
+    },
 }
 
 /// What to keep: the kinds, the smallest size and the most files.
