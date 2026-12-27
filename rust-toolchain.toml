@@ -1,0 +1,4 @@
+[toolchain]
+# Rune builds on 1.99 or newer. An older one stops at "no matching package named `rune` found".
+channel = "1.100.1"
+components = ["clippy", "rustfmt"]

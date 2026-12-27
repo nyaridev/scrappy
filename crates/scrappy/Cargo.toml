@@ -1,0 +1,29 @@
+[package]
+name = "scrappy"
+description = "Downloads videos and media from any site, grabs page streams, mirrors sites, hunts images, and keeps a gallery."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[features]
+# A build made for an installer: it updates itself and may start with the system.
+installed = []
+
+[dependencies]
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif", "bmp", "tiff"] }
+iro-ui.workspace = true
+rune.workspace = true
+scrappy-core.workspace = true
+tokio = { version = "1.54.1", features = ["rt-multi-thread", "sync", "time"] }
+tracing = "0.1.44"
+
+# What `rune bundle` calls the Mac and Linux packages (.github/workflows/release.yml).
+[package.metadata.rune.bundle]
+name = "Scrappy"
+id = "com.nyaridev.scrappy"
+copyright = "Copyright © 2026 nyaridev"
+
+[build-dependencies]
+rune-update = { workspace = true, features = ["win-resources"] }

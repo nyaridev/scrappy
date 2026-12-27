@@ -9,7 +9,8 @@
     "tauri": "tauri",
     "types": "cargo test -p scrappy-core export_bindings",
     "register-host": "node scripts/register-host.mjs",
-    "check": "node scripts/check-size.mjs && node scripts/check-boundaries.mjs && tsc && pnpm -C extension compile && biome check . && vitest run --passWithNoTests && cargo test --workspace && cargo clippy --workspace --all-targets -- -D warnings",
+    "check": "node scripts/check.mjs",
+    "smoke": "python -B scripts/smoke.py",
     "format": "biome check --write .",
     "test": "vitest run --passWithNoTests"
   },

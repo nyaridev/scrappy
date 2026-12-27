@@ -167,16 +167,18 @@ async fn handle(connection: Stream, bridge: Bridge) {
 
 // ── Public API ────────────────────────────
 /// The socket's name: one per user, so two people on one machine don't share it. scrappy-host builds the same name.
-pub fn socket_name() -> String {
+/// `own` sets a copy on data of its own apart, so it never answers for the user's.
+pub fn socket_name(own: Option<&str>) -> String {
     let user = std::env::var("USERNAME").or_else(|_| std::env::var("USER")).unwrap_or_default();
     let user: String = user.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_').collect();
-    format!("scrappy-{}.sock", if user.is_empty() { "user" } else { &user })
+    let user = if user.is_empty() { "user" } else { &user };
+    own.map_or_else(|| format!("scrappy-{user}.sock"), |own| format!("scrappy-{user}-{own}.sock"))
 }
 
-/// Listens for scrappy-host until the app quits. When the socket can't be opened it logs why and returns: the app
-/// works on without the extension.
-pub async fn serve(bridge: Bridge) {
-    if let Err(error) = listen(&socket_name(), bridge).await {
+/// Listens for scrappy-host at `name` until the app quits. When the socket can't be opened it logs why and returns: the
+/// app works on without the extension.
+pub async fn serve(bridge: Bridge, name: String) {
+    if let Err(error) = listen(&name, bridge).await {
         tracing::warn!("{error}");
     }
 }
@@ -258,8 +260,9 @@ mod tests {
 
     #[test]
     fn names_the_socket_per_user() {
-        let name = socket_name();
+        let name = socket_name(None);
         assert!(name.starts_with("scrappy-") && name.ends_with(".sock"));
+        assert_ne!(name, socket_name(Some("t1")));
         assert!(name.chars().all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c)));
     }
 }

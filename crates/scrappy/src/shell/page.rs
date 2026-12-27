@@ -1,0 +1,55 @@
+//! Page: what every page has around it: it scrolls, its content stays readable in a wide window, and it's found again as
+//! it was left.
+
+// ── Imports ───────────────────────────────
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::rc::Rc;
+
+use iro_ui::rune::{El, ScrollSpec, Tx, col};
+use iro_ui::style::Look;
+
+use crate::app::{App, View};
+use crate::theme::px;
+
+// ── Constants ─────────────────────────────
+/// A page's content is at most this wide, in points.
+const WIDEST: f32 = 1120.0;
+
+// ── Types ─────────────────────────────────
+/// How far down each page is.
+pub type Scrolled = Rc<RefCell<HashMap<View, f32>>>;
+
+// ── Private helpers ───────────────────────
+fn key(view: View) -> String {
+    format!("page-{view:?}")
+}
+
+// ── Public API ────────────────────────────
+/// The page of `view`, scrolling, its `parts` under each other.
+pub fn scrolling(s: &App, look: &Look, view: View, parts: Vec<El>) -> El {
+    let gap = px(look, "--iro-space-4");
+    let column = col().w_full().max_w(WIDEST).px(gap).pt(px(look, "--iro-space-2")).pb(px(look, "--iro-space-8"));
+    let column = column.gap(gap).children(parts);
+    let scrolled = s.scrolled.clone();
+    col()
+        .w_full()
+        .grow(1.0)
+        .min_h(0.0)
+        .items_center()
+        .scroll(ScrollSpec::default())
+        .on_scroll_offset(move |at| _ = scrolled.borrow_mut().insert(view, at.offset[1]))
+        .child(column)
+        .key(key(view))
+}
+
+/// Scrolls the page that just opened to where it was.
+pub fn poll(s: &mut App, tx: &mut Tx) {
+    if !std::mem::take(&mut s.arrived) {
+        return;
+    }
+    let at = s.scrolled.borrow().get(&s.view).copied().unwrap_or(0.0);
+    if at > 0.0 {
+        tx.scroll_to_instant(key(s.view), 0.0, at);
+    }
+}

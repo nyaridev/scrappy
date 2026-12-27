@@ -1,23 +1,34 @@
 [workspace]
 resolver = "3"
-members = ["crates/scrappy-core", "crates/scrappy-host", "src-tauri"]
+members = ["crates/scrappy", "crates/scrappy-core", "crates/scrappy-host"]
+exclude = ["src-tauri"]
 
 [workspace.package]
 version = "1.0.3"
 edition = "2024"
+license = "MIT"
 repository = "https://github.com/nyaridev/scrappy"
+rust-version = "1.99"
 
 [workspace.dependencies]
 scrappy-core = { path = "crates/scrappy-core" }
+# Rune comes with iro-ui, at the revision iro-ui is tested on: use it through `iro_ui::rune`.
+iro-ui = { git = "https://github.com/nyaridev/iro-ui", tag = "v1.1.4", features = ["clean"] }
+# Only turns on features iro-ui leaves off. Keep `rev` the one iro-ui's `rune/Cargo.toml` names, or two copies of Rune
+# end up in the app.
+rune = { git = "https://github.com/anomalyco/rune", rev = "fe9b5cfd5409a32d66958d3ecad4645197ae2c75", features = ["native-file-dialog"] }
+# The program's icon and version on Windows, for its build script only; also at iro-ui's revision.
+rune-update = { git = "https://github.com/anomalyco/rune", rev = "fe9b5cfd5409a32d66958d3ecad4645197ae2c75", default-features = false }
 
-# Dev builds (`start-dev.bat`) optimize the dependencies: decoding pictures in the duplicate finder runs many times
-# slower without it. Scrappy's own crates stay quick to rebuild.
+# Rune and iro-ui draw every frame, and the duplicate finder decodes pictures: both many times slower unoptimized. They
+# build once; Scrappy's own code, which builds on every change, gets the light passes.
+[profile.dev]
+opt-level = 1
+
 [profile.dev.package."*"]
 opt-level = 3
 
 [profile.release]
 codegen-units = 1
-lto = true
-opt-level = 3
-panic = "abort"
+lto = "thin"
 strip = true

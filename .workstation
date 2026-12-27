@@ -30,7 +30,7 @@
         { "name": "M15 Change the library folder in Settings (another library, or move this one)", "done": true },
         { "name": "M16 Extension: in-page Download buttons, the popup's look, its icon", "done": true },
         { "name": "M17 Start with the system, updates from GitHub, installers only", "done": true },
-        { "name": "M18 Native shell: window, header, tray, scenes, checks", "done": false },
+        { "name": "M18 Native shell: window, header, tray, scenes, checks", "done": true },
         { "name": "M19 Home, Download and Downloads natively", "done": false },
         { "name": "M20 Grab, Scrape and Hunt natively", "done": false },
         { "name": "M21 Gallery natively: tiles, folders, duplicates", "done": false },

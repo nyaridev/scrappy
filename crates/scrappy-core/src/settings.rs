@@ -32,9 +32,8 @@ const MAX_TEMPLATE: usize = 200;
 
 // ── Types ─────────────────────────────────
 /// Everything Scrappy remembers between runs. Missing fields take their defaults, so older files still load.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
-#[ts(export)]
 pub struct Settings {
     /// The library folder; none until first-run setup.
     pub library_root: Option<PathBuf>,
@@ -210,21 +209,26 @@ impl Default for DownloadLimits {
     }
 }
 
-/// How the window looks.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase", default)]
-#[ts(export)]
-pub struct Look {
-    /// The system's own title bar instead of Scrappy's; applies at the next start (ADR-0011).
-    pub native_frame: bool,
-    /// The flowing shader behind the window; the glows stay when it's off.
-    pub liquid_background: bool,
+/// Light, dark, or as the system is.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Theme {
+    #[default]
+    System,
+    Light,
+    Dark,
 }
 
-impl Default for Look {
-    fn default() -> Self {
-        Self { native_frame: false, liquid_background: true }
-    }
+/// How the window looks.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Look {
+    pub theme: Theme,
+    /// The system's own title bar instead of Scrappy's; applies at the next start (ADR-0011).
+    pub native_frame: bool,
+    /// The flowing shader behind the window. Versions up to 1.0.3 saved theirs as `liquidBackground`, on unless turned
+    /// off, which isn't a choice to carry over (ADR-0044).
+    pub liquid: bool,
 }
 
 /// The settings in memory and on disk. A change is kept only once it's saved. Clones share the same settings.
@@ -388,7 +392,7 @@ impl Store {
 
 #[cfg(test)]
 mod tests {
-    use super::{BROKEN_FILE, DownloadLimits, FILE, Look, MediaOptions, Player, Preferences, Settings, Store};
+    use super::{BROKEN_FILE, DownloadLimits, FILE, Look, MediaOptions, Player, Preferences, Settings, Store, Theme};
     use std::fs;
 
     #[test]
@@ -396,7 +400,6 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let settings = Store::load(dir.path()).get();
         assert_eq!(settings, Settings::default());
-        assert!(settings.look.liquid_background);
     }
 
     #[test]
@@ -404,16 +407,17 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let store = Store::load(dir.path());
         store.set_library_root(dir.path().join("Library")).unwrap();
-        store.set_look(Look { native_frame: true, liquid_background: false }).unwrap();
+        store.set_look(Look { theme: Theme::Dark, native_frame: true, liquid: true }).unwrap();
         assert_eq!(Store::load(dir.path()).get(), store.get());
     }
 
     #[test]
     fn fills_missing_fields_with_defaults() {
         let dir = tempfile::tempdir().unwrap();
-        fs::write(dir.path().join(FILE), r#"{"look":{"nativeFrame":true}}"#).unwrap();
+        // As 1.0.3 saved it.
+        fs::write(dir.path().join(FILE), r#"{"look":{"nativeFrame":true,"liquidBackground":true}}"#).unwrap();
         let look = Store::load(dir.path()).get().look;
-        assert!(look.native_frame && look.liquid_background);
+        assert_eq!(look, Look { theme: Theme::System, native_frame: true, liquid: false });
     }
 
     #[test]

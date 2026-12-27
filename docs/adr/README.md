@@ -101,7 +101,7 @@ the base; `tools` → `media` → `grab`/`crawl`/`hunt` build on them; `vault` a
 | M15 | Change the library folder in Settings (another library, or move this one) | done |
 | M16 | Extension: in-page Download buttons, the popup's look, its icon | done |
 | M17 | Start with the system, updates from GitHub, installers only | done |
-| M18 | Native shell: window, header, tray, scenes, checks | planned |
+| M18 | Native shell: window, header, tray, scenes, checks | done |
 | M19 | Home, Download and Downloads natively | planned |
 | M20 | Grab, Scrape and Hunt natively | planned |
 | M21 | Gallery natively: tiles, folders, duplicates | planned |

@@ -1,0 +1,72 @@
+//! Reports: how far each running job is, and who waits for its end. A part of the window that starts a job says what to do
+//! when it ends; anyone may look up its progress.
+
+// ── Imports ───────────────────────────────
+use std::collections::{HashMap, VecDeque};
+
+use iro_ui::rune::Tx;
+use scrappy_core::jobs::{JobEvent, JobId, JobProgress, JobResult};
+
+use crate::app::App;
+use crate::downloads;
+
+// ── Constants ─────────────────────────────
+/// Jobs that ended lately are kept, for one that ends before its id reached the window.
+const KEPT: usize = 256;
+
+// ── Types ─────────────────────────────────
+type Then = Box<dyn FnOnce(&mut App, &JobResult, &mut Tx)>;
+
+#[derive(Default)]
+pub struct State {
+    progress: HashMap<JobId, JobProgress>,
+    ended: VecDeque<(JobId, JobResult)>,
+    waiting: HashMap<JobId, Then>,
+}
+
+// ── Public API ────────────────────────────
+impl State {
+    /// How far a job is; `None` before its first report and after its end.
+    pub fn of(&self, id: JobId) -> Option<&JobProgress> {
+        self.progress.get(&id)
+    }
+
+    /// Made-up progress, for a scene.
+    #[cfg(any(test, debug_assertions))]
+    pub fn pretend(&mut self, progress: JobProgress) {
+        self.progress.insert(progress.id, progress);
+    }
+}
+
+/// Runs `then` once job `id` ends, at once if it already has.
+pub fn when_done(s: &mut App, id: JobId, tx: &mut Tx, then: impl FnOnce(&mut App, &JobResult, &mut Tx) + 'static) {
+    let ended = s.reports.ended.iter().find(|(ended, _)| *ended == id).map(|(_, result)| result.clone());
+    match ended {
+        Some(result) => then(s, &result, tx),
+        None => _ = s.reports.waiting.insert(id, Box::new(then)),
+    }
+}
+
+/// Takes in what the jobs reported.
+pub fn take(s: &mut App, events: Vec<JobEvent>, tx: &mut Tx) {
+    for event in events {
+        match event {
+            JobEvent::Progress(progress) => {
+                downloads::progressed(s, &progress);
+                s.reports.progress.insert(progress.id, progress);
+            }
+            JobEvent::Finished(finished) => {
+                let (id, result) = (finished.id, finished.result);
+                s.reports.progress.remove(&id);
+                if let Some(then) = s.reports.waiting.remove(&id) {
+                    then(s, &result, tx);
+                }
+                downloads::ended(s, id, &result);
+                s.reports.ended.push_back((id, result));
+                if s.reports.ended.len() > KEPT {
+                    s.reports.ended.pop_front();
+                }
+            }
+        }
+    }
+}
