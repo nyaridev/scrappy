@@ -41,6 +41,12 @@ pub fn fold(look: &Look, key: impl Into<String>, inside: Option<El>) -> El {
     col().w_full().clip_y().animated_height_auto(open, motion).children(inside).key(key.into())
 }
 
+/// `content` that fades in, and out once it's gone.
+pub fn fade(look: &Look, content: El) -> El {
+    let motion = curve(look, "--iro-dur");
+    content.transition(Transition::opacity()).transition_motion(motion, motion)
+}
+
 /// A page that takes another's place: the old one is gone quickly, then the new one rises a little as it fades in. Each
 /// needs a `key` of its own, or its parts turn into the other's.
 pub fn page(look: &Look, key: impl Into<String>, content: El) -> El {

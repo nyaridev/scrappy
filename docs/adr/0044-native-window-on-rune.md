@@ -22,8 +22,9 @@ Nari's Workstation app moved to it first.
 - **iro-ui in the clean style,** light or dark as the system is, unless Settings says otherwise. Rune comes at the one
   revision iro-ui is tested on.
 - **Videos and audio play through Rune's player:** Media Foundation on Windows, AVFoundation on macOS and GStreamer on
-  Linux. It opens the library file itself, once core has checked the path, so the `scrappy:` protocol goes. A file the
-  system can't play says so and offers Open in app, as before.
+  Linux. It opens the library file itself, once core has checked the path, so the `scrappy:` protocol goes. What the
+  system can't read (Ogg on Windows, WebM and MKV on macOS, AVIF pictures) shows from a temporary copy FFmpeg makes:
+  repacked when that's enough, else encoded again. Only a file FFmpeg can't read either offers Open in app.
 - **The liquid background stays a setting, off at first.** It's the one thing that draws all the time, and clean is a
   still look. A saved choice isn't read back from the old look: the old default was on.
 - **Everything the user has stays where it was:** the id `com.nyaridev.scrappy`, its settings, data and log folders, the

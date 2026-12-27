@@ -17,7 +17,7 @@ use crate::pictures::Pictures;
 use crate::shell::{curtain, page, text_menu};
 use crate::system::{edge, start};
 use crate::{
-    config, download, downloads, duplicates, gallery, grab, home, hunt, pictures, preferences, reports, scrape,
+    config, download, downloads, duplicates, gallery, grab, home, hunt, pictures, preferences, reports, scrape, viewer,
 };
 
 // ── Types ─────────────────────────────────
@@ -79,6 +79,8 @@ pub struct App {
     pub gallery: gallery::State,
     /// The duplicate finder, while it's open.
     pub duplicates: Option<duplicates::State>,
+    /// The Gallery file shown large.
+    pub viewer: Option<viewer::State>,
     pub fields: fields::State,
     /// The right-click menu of a tile or a row.
     pub menu: Option<menu::State>,
@@ -125,6 +127,7 @@ impl App {
             hunt: hunt::State::default(),
             gallery: gallery::State::default(),
             duplicates: None,
+            viewer: None,
             fields: fields::State::default(),
             menu: None,
             scrolled: page::Scrolled::default(),
@@ -225,6 +228,7 @@ pub fn library_changed(s: &mut App, _: &mut Tx) {
 /// The window closed, however it was: without "Close to tray" that ends the app.
 pub fn closed(s: &mut App, tx: &mut Tx) {
     curtain::closed(s);
+    viewer::window_closed(s);
     if !s.settings.preferences.close_to_tray {
         tx.quit();
     }
@@ -248,6 +252,7 @@ pub fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
     hunt::poll(s, now, tx);
     gallery::poll(s, now, tx);
     let scan = duplicates::poll(s, now, tx);
+    let played = viewer::poll(s, now, tx);
     let pictures = pictures::poll(s, now, tx);
-    pictures | scan | toasts | snapped | curtain | acted
+    pictures | scan | played | toasts | snapped | curtain | acted
 }

@@ -1,0 +1,301 @@
+//! Viewer: a Gallery file large, in the Gallery's place: a picture whole, or a video or audio file in the player
+//! (ADR-0023). ← and → go through the files it can show, Escape or a click beside the file closes it. A file the system
+//! can't show is shown from a copy FFmpeg makes (`scrappy_core::media::shown_copy`).
+
+mod player;
+mod view;
+
+// ── Imports ───────────────────────────────
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use iro_ui::rune::{Image, ImageCache, ImageLimits, Key, KeyEvent, Tx};
+use scrappy_core::library::{self, GalleryItem, MediaView};
+use scrappy_core::media::{Remake, ShownCopy, shown_copy};
+use tokio::sync::oneshot;
+
+use crate::app::{App, View};
+use crate::backend::Services;
+
+pub use view::{full_screen, view};
+
+// ── Constants ─────────────────────────────
+/// An SVG is drawn at this size, in points, twice as sharp.
+const SVG_SIZE: f32 = 1600.0;
+/// An animation larger than this decodes as it plays, in bytes.
+const STREAMED: u64 = 64 << 20;
+
+// ── Types ─────────────────────────────────
+pub struct State {
+    /// The file shown, by its path in the library, and the one it was opened on.
+    path: String,
+    opened: String,
+    /// Kept from one file to the next while the viewer is open.
+    speed: f32,
+    shows: Shows,
+    /// Dropped, it stops what's being loaded.
+    loading: Option<oneshot::Sender<()>>,
+    /// It just opened: the keyboard goes to it, or it would go to the control beside the tile that's gone.
+    arrived: bool,
+    /// Only the video shows, over the whole screen.
+    full: bool,
+    speeds_open: bool,
+    /// Where the sliders were dragged to, done at the next poll: they say so without the time.
+    seek_to: Option<f64>,
+    volume_to: Option<f64>,
+    /// When the volume last changed; it's saved once it stays.
+    sound_changed: Option<f64>,
+}
+
+enum Shows {
+    /// Being read, or `converting`: a copy the system can show is being made, which can take a while.
+    Loading {
+        converting: bool,
+    },
+    Picture(Image),
+    Playing(Box<player::Playing>),
+    Failed,
+}
+
+/// A file ready to be shown.
+enum Found {
+    Picture(Image),
+    /// The library file, or the copy that plays instead.
+    File(PathBuf, Option<ShownCopy>),
+}
+
+// ── Private helpers ───────────────────────
+async fn find(
+    services: Arc<Services>,
+    images: Arc<ImageCache>,
+    path: String,
+    view: MediaView,
+    how: Option<Remake>,
+) -> Result<Found, String> {
+    let root = services.library()?;
+    let copy = match how {
+        Some(how) => Some(shown_copy(&services.toolbox, &root, &path, view, how).await?),
+        None => None,
+    };
+    let file = match &copy {
+        Some(copy) => copy.path.clone(),
+        None => library::locate(&root, &path)?,
+    };
+    if view != MediaView::Picture {
+        return Ok(Found::File(file, copy));
+    }
+    let decode = move || {
+        let limits = ImageLimits::new().with_mips(true).with_stream_animations_over(STREAMED);
+        let image = images.file_with_limits(file, SVG_SIZE, 2.0, limits);
+        let shown = image.wait().map(drop).map_err(|why| why.to_string());
+        // Read by now, so its copy can go.
+        drop(copy);
+        shown.map(|()| Found::Picture(image))
+    };
+    tokio::task::spawn_blocking(decode).await.map_err(|why| why.to_string())?
+}
+
+/// What to try once `how` didn't work.
+fn next(how: Option<Remake>, view: MediaView) -> Option<Remake> {
+    match how {
+        None => Some(Remake::Repack),
+        Some(Remake::Repack) if view != MediaView::Picture => Some(Remake::Encode),
+        Some(_) => None,
+    }
+}
+
+/// The files the viewer goes through.
+fn shown(s: &App) -> impl Iterator<Item = &GalleryItem> {
+    s.gallery.items.iter().filter(|item| item.view.is_some())
+}
+
+/// The file it shows, with its place among them and how many there are.
+fn place(s: &App, path: &str) -> Option<(usize, usize)> {
+    let at = shown(s).position(|item| item.path == path)?;
+    Some((at, shown(s).count()))
+}
+
+/// Takes down what's shown; a copy that played goes once the player has let go of it.
+fn put_away(s: &mut App) {
+    let Some(viewer) = &mut s.viewer else { return };
+    viewer.loading = None;
+    let before = std::mem::replace(&mut viewer.shows, Shows::Loading { converting: false });
+    if let Shows::Playing(playing) = before {
+        playing.end(&s.backend);
+    }
+}
+
+/// Reads the file, or with `how` makes a copy of it to show.
+fn load(s: &mut App, view: MediaView, how: Option<Remake>) {
+    put_away(s);
+    let Some(viewer) = &mut s.viewer else { return };
+    let (stop, stopped) = oneshot::channel::<()>();
+    (viewer.loading, viewer.shows) = (Some(stop), Shows::Loading { converting: how.is_some() });
+    let (images, path) = (s.pictures.images(), viewer.path.clone());
+    let own = path.clone();
+    s.backend.ask(
+        move |services| async move {
+            tokio::select! {
+                found = find(services, images, path, view, how) => Some(found),
+                _ = stopped => None,
+            }
+        },
+        move |s, found, tx| {
+            let same = s.viewer.as_ref().is_some_and(|viewer| viewer.path == own);
+            let Some(found) = found.filter(|_| same) else { return };
+            land(s, view, how, found, tx);
+        },
+    );
+}
+
+fn land(s: &mut App, view: MediaView, how: Option<Remake>, found: Result<Found, String>, tx: &mut Tx) {
+    let Some(viewer) = &mut s.viewer else { return };
+    viewer.shows = match found {
+        Ok(Found::Picture(image)) => Shows::Picture(image),
+        Ok(Found::File(file, copy)) => {
+            let sound = &s.settings.player;
+            let audio = view == MediaView::Audio;
+            Shows::Playing(Box::new(player::Playing::start(file, copy, audio, how, sound, viewer.speed, tx.clock())))
+        }
+        Err(_) => return cant(s, view, how),
+    };
+    viewer.loading = None;
+}
+
+/// It didn't work: tries the next way, or says so.
+fn cant(s: &mut App, view: MediaView, how: Option<Remake>) {
+    if let Some(how) = next(how, view) {
+        return load(s, view, Some(how));
+    }
+    put_away(s);
+    if let Some(viewer) = &mut s.viewer {
+        viewer.shows = Shows::Failed;
+        viewer.full = false;
+    }
+}
+
+fn show(s: &mut App, item: &GalleryItem) {
+    if let (Some(viewer), Some(view)) = (&mut s.viewer, item.view) {
+        viewer.path = item.path.clone();
+        viewer.speeds_open = false;
+        load(s, view, None);
+    }
+}
+
+/// Goes to the next file, or the one before.
+fn step(s: &mut App, by: isize) {
+    let Some((at, _)) = s.viewer.as_ref().and_then(|viewer| place(s, &viewer.path)) else { return };
+    let to = at.checked_add_signed(by).and_then(|to| shown(s).nth(to)).cloned();
+    if let Some(item) = to {
+        show(s, &item);
+    }
+}
+
+fn set_full(s: &mut App, full: bool, tx: &mut Tx) {
+    if let Some(viewer) = &mut s.viewer {
+        viewer.full = full;
+        tx.set_full_screen(full);
+    }
+}
+
+fn close(s: &mut App, tx: &mut Tx) {
+    put_away(s);
+    player::keep_sound(s);
+    let Some(viewer) = s.viewer.take() else { return };
+    if viewer.full {
+        tx.set_full_screen(false);
+    }
+    // The Gallery comes back where it was left, with the tile it was opened from ready for the keyboard.
+    s.arrived = true;
+    tx.focus(format!("open-{}", viewer.opened), tx.by_keys());
+}
+
+// ── Public API ────────────────────────────
+/// Shows a file of the Gallery.
+pub fn open(s: &mut App, path: &str) {
+    let Some(item) = s.gallery.items.iter().find(|item| item.path == path && item.view.is_some()).cloned() else {
+        return;
+    };
+    s.viewer = Some(State {
+        path: String::new(),
+        opened: item.path.clone(),
+        speed: 1.0,
+        shows: Shows::Loading { converting: false },
+        loading: None,
+        arrived: true,
+        full: false,
+        speeds_open: false,
+        seek_to: None,
+        volume_to: None,
+        sound_changed: None,
+    });
+    show(s, &item);
+}
+
+/// The window closed: what plays pauses, as nothing is left to stop it with.
+pub fn window_closed(s: &mut App) {
+    if let Some(State { shows: Shows::Playing(playing), .. }) = &s.viewer {
+        playing.pause();
+    }
+}
+
+/// Keys no control took, while the viewer shows.
+pub fn key(s: &mut App, event: &KeyEvent, tx: &mut Tx) -> bool {
+    let Some(viewer) = s.viewer.as_ref().filter(|_| s.view == View::Gallery) else { return false };
+    let mods = event.mods;
+    if mods.ctrl || mods.alt || mods.cmd {
+        return false;
+    }
+    match &event.key {
+        Key::Escape if viewer.full => set_full(s, false, tx),
+        Key::Escape => close(s, tx),
+        Key::Left => step(s, -1),
+        Key::Right => step(s, 1),
+        key => return player::key(s, key, tx),
+    }
+    true
+}
+
+/// Moves what plays on; says whether the viewer changed.
+pub fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
+    let Some(path) = s.viewer.as_ref().map(|viewer| viewer.path.clone()) else { return false };
+    let found = s.gallery.items.iter().find(|item| item.path == path);
+    let Some(view) = found.and_then(|item| item.view) else {
+        // It was deleted, or moved away.
+        close(s, tx);
+        return true;
+    };
+    if s.viewer.as_mut().is_some_and(|viewer| std::mem::take(&mut viewer.arrived)) {
+        tx.focus(view::PAGE, false);
+    }
+    player::poll(s, view, now, tx)
+}
+
+/// The viewer on a made-up file, for scenes and tests.
+#[cfg(any(test, debug_assertions))]
+pub fn pretend(s: &mut App, view: MediaView) {
+    let Some(item) = s.gallery.items.iter().filter(|item| item.view == Some(view)).nth(1).cloned() else { return };
+    open(s, &item.path);
+    let shows = match view {
+        MediaView::Picture => match s.pictures.get(crate::pictures::Source::File("a lighthouse".into())) {
+            crate::pictures::Picture::Ready(image) => Shows::Picture(image),
+            _ => Shows::Failed,
+        },
+        _ => Shows::Playing(Box::new(player::Playing::pretend(view == MediaView::Audio))),
+    };
+    if let Some(viewer) = &mut s.viewer {
+        viewer.shows = shows;
+    }
+}
+
+/// A file that can't be shown.
+#[cfg(any(test, debug_assertions))]
+pub fn pretend_failed(s: &mut App) {
+    pretend(s, MediaView::Video);
+    if let Some(viewer) = &mut s.viewer {
+        viewer.shows = Shows::Failed;
+    }
+}
+
+#[cfg(test)]
+mod tests;

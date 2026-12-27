@@ -3,7 +3,7 @@
 mod made_up;
 
 // ── Imports ───────────────────────────────
-use scrappy_core::library::LibraryStatus;
+use scrappy_core::library::{LibraryStatus, MediaView};
 use scrappy_core::settings::{Settings, Theme};
 
 use crate::app::{App, Frame, Scene, View};
@@ -107,6 +107,17 @@ pub const SCENES: &[Scene] = &[
         *s = library(40);
         crate::gallery::pretend_delete(s, "Videos/example");
     }),
+    ("picture", |s| viewed(s, MediaView::Picture)),
+    ("video", |s| viewed(s, MediaView::Video)),
+    ("video-dark", |s| {
+        viewed(s, MediaView::Video);
+        s.settings.look.theme = Theme::Dark;
+    }),
+    ("audio", |s| viewed(s, MediaView::Audio)),
+    ("viewer-failed", |s| {
+        *s = library(400);
+        crate::viewer::pretend_failed(s);
+    }),
     ("duplicates", |s| {
         *s = library(40);
         crate::duplicates::pretend(s, duplicates());
@@ -160,6 +171,12 @@ fn library(count: u32) -> App {
     let (items, folders) = gallery(count);
     crate::gallery::pretend(&mut s, items, folders);
     s
+}
+
+/// The viewer on one of its files.
+fn viewed(s: &mut App, view: MediaView) {
+    *s = library(400);
+    crate::viewer::pretend(s, view);
 }
 
 // ── Public API ────────────────────────────

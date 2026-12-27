@@ -105,7 +105,7 @@ the base; `tools` → `media` → `grab`/`crawl`/`hunt` build on them; `vault` a
 | M19 | Home, Download and Downloads natively | done |
 | M20 | Grab, Scrape and Hunt natively | done |
 | M21 | Gallery natively: tiles, folders, duplicates | done |
-| M22 | Viewer and player natively | planned |
+| M22 | Viewer and player natively | done |
 | M23 | Settings, first-run setup and the update strip natively | planned |
 | M24 | Installers and updates, from 1.0.3 on | planned |
 | M25 | Tauri and React out: docs, rules, CI | planned |

@@ -17,6 +17,9 @@ src-tauri/icons/ios/
 CLAUDE.local.md
 .claude/settings.local.json
 
+# What the project no longer uses, until Nari empties it
+/_dump/
+
 # OS and editor noise
 Thumbs.db
 .DS_Store

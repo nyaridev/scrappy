@@ -13,7 +13,6 @@ use iro_ui::rune::{TextEdit, Tx};
 use scrappy_core::library::{self, GalleryFolder, GalleryItem, GalleryQuery, GallerySort};
 
 use crate::app::{App, View};
-use crate::parts::files;
 use crate::shell::page;
 
 pub use view::view;
@@ -113,11 +112,6 @@ fn load(s: &mut App) {
             }
         },
     );
-}
-
-/// Opens a file in its app.
-fn open(s: &mut App, path: &str) {
-    files::open(s, path);
 }
 
 /// Picks a folder, and shows what's in it in the sidebar.

@@ -106,7 +106,10 @@ fn pages(s: &App, look: &Look) -> El {
 }
 
 fn window_button(look: &Look, glyph: &'static Icon, label: &str, act: fn(&mut App, &mut Tx)) -> El {
-    IconButton::new(glyph, label).key(format!("window-{}", label.to_lowercase())).on_press(act).build(look)
+    // Out of the Tab order, as the system's own are: Rune hands the keyboard to a neighbour when a control goes, and
+    // Space on Close would then end the app.
+    let button = IconButton::new(glyph, label).key(format!("window-{}", label.to_lowercase())).on_press(act);
+    button.build(look).focusable(false)
 }
 
 /// `bar` with the window's menu on a right click.

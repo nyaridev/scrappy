@@ -11,7 +11,7 @@ use iro_ui::{
 };
 use scrappy_core::library::{GalleryItem, GallerySort};
 
-use super::{ask_to_delete, delete, folders, open};
+use super::{ask_to_delete, delete, folders};
 use crate::app::{App, View};
 use crate::parts::menu::{Menu, with_menu};
 use crate::parts::room::tiles;
@@ -19,7 +19,7 @@ use crate::parts::tile::Tile;
 use crate::parts::{fields, files, kind, note};
 use crate::shell::{Confirm, center, page};
 use crate::theme::px;
-use crate::{duplicates, format};
+use crate::{duplicates, format, viewer};
 
 // ── Constants ─────────────────────────────
 const SORTS: [(GallerySort, &str); 4] = [
@@ -73,7 +73,7 @@ fn menu(path: &str) -> Menu {
     ];
     let path = path.to_string();
     Menu::new(entries, move |s, picked, _| match picked {
-        files::OPEN => open(s, &path),
+        files::OPEN => files::open(s, &path),
         files::SHOW => files::show(s, &path),
         _ => ask_to_delete(s, &path, false),
     })
@@ -81,9 +81,10 @@ fn menu(path: &str) -> Menu {
 
 fn tile(s: &App, look: &Look, item: &GalleryItem) -> El {
     let facts = [item.duration.map(format::duration), Some(format::bytes(item.bytes)), item.site.clone()];
-    let (path, own) = (item.path.clone(), item.path.clone());
+    let (path, own, viewed) = (item.path.clone(), item.path.clone(), item.view.is_some());
     let tile = Tile { path: &item.path, name: &item.name, kind: &item.kind, facts: format::facts(facts) };
-    let tile = tile.build(s, look, move |s: &mut App| open(s, &path));
+    let tile =
+        tile.build(s, look, move |s: &mut App| if viewed { viewer::open(s, &path) } else { files::open(s, &path) });
     with_menu(tile, format!("tile-{}", item.path), move |_| Some(menu(&own)))
 }
 
@@ -110,6 +111,9 @@ fn grid(s: &App, look: &Rc<Look>, gap: f32) -> El {
 // ── Public API ────────────────────────────
 pub fn view(s: &App, look: &Rc<Look>, layer: &mut Vec<El>) -> El {
     if let Some(page) = duplicates::view(s, look, View::Gallery, layer) {
+        return page;
+    }
+    if let Some(page) = viewer::view(s, look, layer) {
         return page;
     }
     let gap = px(&**look, "--iro-space-4");

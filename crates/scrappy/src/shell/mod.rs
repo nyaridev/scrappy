@@ -24,7 +24,7 @@ pub use notice::Notice;
 use crate::app::{App, Frame, View};
 use crate::parts::menu;
 use crate::theme::{self, color, px, words};
-use crate::{download, downloads, gallery, grab, home, hunt, motion, scrape};
+use crate::{download, downloads, gallery, grab, home, hunt, motion, scrape, viewer};
 
 // ── Private helpers ───────────────────────
 /// The page that's open.
@@ -75,9 +75,14 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
     s.room.begin();
     s.clock_24.set(cx.uses_24_hour_time());
 
-    let header = header::header(s, &look, cx.is_maximized(), &mut layer);
-    let mut window = col().w_full().h_full().child(header);
+    let full = (s.view == View::Gallery).then(|| viewer::full_screen(s, &look, &mut layer)).flatten();
+    let over = full.is_some();
+    let mut window = col().w_full().h_full();
+    if !over {
+        window = window.child(header::header(s, &look, cx.is_maximized(), &mut layer));
+    }
     window = match &s.library {
+        _ if over => window.children(full),
         None => window.child(center(&look, Spinner::new().build(&*look)).key("loading")),
         Some(LibraryStatus::Ready { .. }) => {
             window.child(motion::page(&look, format!("view-{:?}", s.view), page(s, &look, &mut layer)))
@@ -101,7 +106,7 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
         // Windows says whether it snapped the window only once that's done.
         tx.wake_after(Duration::from_millis(100));
     });
-    let rounded = cfg!(windows) && s.frame == Frame::Custom && !s.snapped && !cx.is_maximized();
+    let rounded = cfg!(windows) && s.frame == Frame::Custom && !s.snapped && !over && !cx.is_maximized();
     let radius = if rounded { px(&*look, "--iro-radius-2xl") } else { 0.0 };
     let backdrop = s.settings.look.liquid.then(|| Backdrop::new().liquid(&[]).build(&look).key("backdrop"));
     let window = el().w_full().h_full().children(backdrop).child(window);

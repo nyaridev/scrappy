@@ -34,7 +34,7 @@
         { "name": "M19 Home, Download and Downloads natively", "done": true },
         { "name": "M20 Grab, Scrape and Hunt natively", "done": true },
         { "name": "M21 Gallery natively: tiles, folders, duplicates", "done": true },
-        { "name": "M22 Viewer and player natively", "done": false },
+        { "name": "M22 Viewer and player natively", "done": true },
         { "name": "M23 Settings, first-run setup and the update strip natively", "done": false },
         { "name": "M24 Installers and updates, from 1.0.3 on", "done": false },
         { "name": "M25 Tauri and React out: docs, rules, CI", "done": false },

@@ -23,6 +23,7 @@ mod scrape;
 mod shell;
 mod system;
 mod theme;
+mod viewer;
 
 use iro_ui::rune::{self, AppSpec, Titlebar};
 use scrappy_core::settings::{Look, Settings, Store};
@@ -82,6 +83,7 @@ fn main() {
         fonts: iro_ui::fonts::FILES,
         families: iro_ui::fonts::FAMILIES,
         poll: Some(app::poll),
+        on_key: Some(viewer::key),
         ..AppSpec::without_init("Scrappy", SIZE, shell::view)
     });
     if frame != Frame::Native {
@@ -132,6 +134,7 @@ fn main() {
         .on_close_request(curtain::asked)
         .args(config::others())
         .centered()
+        .media_keys()
         // Whether closing the window ends the app is `app::closed`'s call.
         .keep_running()
         .on_close(app::closed)

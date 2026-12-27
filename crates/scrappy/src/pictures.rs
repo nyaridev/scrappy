@@ -152,6 +152,11 @@ impl Pictures {
         picture
     }
 
+    /// Where pictures are decoded, for what shows one large.
+    pub fn images(&self) -> Arc<ImageCache> {
+        self.images.clone()
+    }
+
     /// Asks again for the files that had no picture: the library or the tools changed.
     pub fn try_again(&mut self) {
         self.slots.get_mut().retain(|_, slot| !matches!(slot.picture, Picture::None));

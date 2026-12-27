@@ -4,38 +4,21 @@
 
 // ── Imports ───────────────────────────────
 use std::collections::{BTreeSet, HashMap};
-use std::fs;
 use std::path::Path;
 
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::catalog;
 use super::disk::{Disk, DiskFile};
-use super::history::locate;
-use super::serve::{MediaView, view_of};
+use super::viewing::{MediaView, view_of};
 
 // ── Constants ─────────────────────────────
 /// A file's kind by its extension, when the catalog doesn't know it.
-const VIDEO: &[&str] = &["mp4", "mkv", "webm", "mov", "avi", "m4v", "flv", "ts", "wmv"];
-const AUDIO: &[&str] = &["mp3", "m4a", "opus", "ogg", "flac", "wav", "aac", "wma"];
+const VIDEO: &[&str] = &["mp4", "mkv", "webm", "mov", "avi", "m4v", "ogv", "flv", "ts", "wmv"];
+const AUDIO: &[&str] = &["mp3", "m4a", "opus", "ogg", "oga", "weba", "flac", "wav", "aac", "wma"];
 const IMAGE: &[&str] =
     &["jpg", "jpeg", "png", "webp", "gif", "avif", "bmp", "svg", "tif", "tiff", "heic", "heif", "jxl"];
-/// Pictures the window can show, by extension; other images open in their app.
-const PICTURES: &[(&str, &str)] = &[
-    ("jpg", "image/jpeg"),
-    ("jpeg", "image/jpeg"),
-    ("png", "image/png"),
-    ("webp", "image/webp"),
-    ("gif", "image/gif"),
-    ("avif", "image/avif"),
-    ("bmp", "image/bmp"),
-    ("svg", "image/svg+xml"),
-];
-/// A bigger picture opens in its app instead: it would travel to the window whole.
-const PICTURE_MAX_BYTES: u64 = 30_000_000;
 
 // ── Types ─────────────────────────────────
 /// How the gallery is sorted.
@@ -176,7 +159,7 @@ fn item(file: &DiskFile, known: Option<&Known>) -> GalleryItem {
         bytes: file.bytes,
         duration: known.and_then(|known| known.duration),
         downloaded_at: known.map_or(file.modified, |known| known.downloaded_at),
-        view: view_of(&file.path, file.bytes, PICTURES, PICTURE_MAX_BYTES),
+        view: view_of(&file.path),
     }
 }
 
@@ -211,22 +194,9 @@ pub fn gallery(root: &Path, disk: &Disk, query: &GalleryQuery) -> Result<Gallery
     Ok(Gallery { items, kinds: kinds.into_iter().collect(), folders })
 }
 
-/// The library picture at `path` as a `data:` URL, for the lightbox. `None` for a file the window can't show (not a
-/// web image type, or over 30 MB).
-pub fn picture(root: &Path, path: &str) -> Result<Option<String>, String> {
-    let file = locate(root, path)?;
-    let ext = file.extension().and_then(|e| e.to_str()).unwrap_or_default().to_ascii_lowercase();
-    let Some((_, mime)) = PICTURES.iter().find(|(known, _)| *known == ext) else { return Ok(None) };
-    if fs::metadata(&file).map_or(true, |m| m.len() > PICTURE_MAX_BYTES) {
-        return Ok(None);
-    }
-    let bytes = fs::read(&file).map_err(|e| format!("Can't read the picture: {e}"))?;
-    Ok(Some(format!("data:{mime};base64,{}", STANDARD.encode(bytes))))
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{GalleryQuery, GallerySort, gallery, picture};
+    use super::{GalleryQuery, GallerySort, gallery};
     use crate::library::catalog::{self, Record};
     use crate::library::disk::Disk;
     use std::fs;
@@ -290,16 +260,5 @@ mod tests {
         assert_eq!(found.kinds, ["image", "social", "video"]);
         let folders: Vec<_> = found.folders.iter().map(|folder| (folder.path.as_str(), folder.files)).collect();
         assert_eq!(folders, [("Images", 1), ("Images/a", 1), ("Videos", 3), ("Videos/b", 3)]);
-    }
-
-    #[test]
-    fn sends_web_pictures_whole() {
-        let dir = tempfile::tempdir().unwrap();
-        let root = dir.path();
-        fs::write(root.join("a.PNG"), "png").unwrap();
-        fs::write(root.join("b.heic"), "heic").unwrap();
-        assert_eq!(picture(root, "a.PNG").unwrap().as_deref(), Some("data:image/png;base64,cG5n"));
-        assert_eq!(picture(root, "b.heic").unwrap(), None);
-        assert!(picture(root, "../a.png").is_err());
     }
 }
