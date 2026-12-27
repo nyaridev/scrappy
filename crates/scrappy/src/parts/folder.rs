@@ -2,9 +2,8 @@
 //! there. The first-run screen has it, and the dialog that changes the library.
 
 // ── Imports ───────────────────────────────
-use std::time::Duration;
 
-use iro_ui::rune::{El, FileDialogOptions, TextEdit, Tx, WakeKey};
+use iro_ui::rune::{El, FileDialogOptions, TextEdit, Tx};
 use iro_ui::style::Look;
 use iro_ui::{BannerTone, Button, Field, TextField, icons};
 use scrappy_core::library::{self, FolderCheck};
@@ -12,11 +11,11 @@ use scrappy_core::library::{self, FolderCheck};
 use super::fields;
 use crate::app::App;
 use crate::shell::Notice;
+use crate::wake::Wake;
 
 // ── Constants ─────────────────────────────
 /// How long typing pauses before the folder is looked at, in seconds.
 const PAUSE: f64 = 0.3;
-const LOOK: WakeKey = WakeKey::new(3);
 
 // ── Types ─────────────────────────────────
 #[derive(Default)]
@@ -93,7 +92,7 @@ pub fn poll(s: &mut App, now: f64, tx: &mut Tx) {
     }
     let left = folder.since + PAUSE - now;
     if left > 0.0 {
-        return tx.wake_after_key(LOOK, Duration::from_secs_f64(left));
+        return Wake::Folder.after(tx, left);
     }
     let path = folder.last.clone();
     folder.asked = Some(path.clone());

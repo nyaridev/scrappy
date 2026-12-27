@@ -73,7 +73,7 @@ fn tools_tab(s: &App, look: &Look) -> El {
         .then(|| Button::new(label).key("get-tools").icon(&icons::DOWNLOAD).loading(busy).on_press(tools::install));
     let on = s.settings.preferences.update_yt_dlp;
     let update = switch(look, "update-yt-dlp", "Update yt-dlp when Scrappy starts", on, |s, on| {
-        crate::preferences::set_preferences(s, |all| all.update_yt_dlp = on);
+        crate::preferences::set_preferences(s, move |all| all.update_yt_dlp = on);
     });
     section(look, "Tools", &icons::WRENCH, get, vec![tools::list(s, look), update])
 }

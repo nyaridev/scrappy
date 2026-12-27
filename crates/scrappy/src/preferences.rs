@@ -39,7 +39,10 @@ fn save_then(
     s.saving += u32::from(asked);
 }
 
-fn keep(services: &Services, preferences: Preferences) -> Result<Settings, String> {
+/// Makes the change to what's saved by now: a typed text saved before it isn't in the window's copy yet.
+fn keep(services: &Services, change: impl FnOnce(&mut Preferences)) -> Result<Settings, String> {
+    let mut preferences = services.settings.get().preferences;
+    change(&mut preferences);
     let saved = services.settings.set_preferences(preferences)?;
     scrappy_core::app::apply(&saved);
     Ok(saved)
@@ -95,26 +98,23 @@ pub fn set_hidden_packs(s: &mut App, ids: Vec<String>) {
 }
 
 /// Changes everything else in Settings.
-pub fn set_preferences(s: &mut App, change: impl FnOnce(&mut Preferences)) {
+pub fn set_preferences(s: &mut App, change: impl FnOnce(&mut Preferences) + Clone + Send + 'static) {
     let before = s.settings.preferences.start_with_system;
-    change(&mut s.settings.preferences);
-    let preferences = s.settings.preferences.clone();
-    let entry = Some(preferences.start_with_system).filter(|on| *on != before);
+    change.clone()(&mut s.settings.preferences);
+    let entry = Some(s.settings.preferences.start_with_system).filter(|on| *on != before);
     save(s, move |services| {
         if let Some(on) = entry {
             start::sync(on)?;
         }
-        keep(services, preferences)
+        keep(services, change)
     });
 }
 
 /// Changes what can be refused, a typed text: it shows once it's saved, and `done` hears why it wasn't.
 pub fn try_preferences(
     s: &mut App,
-    change: impl FnOnce(&mut Preferences),
+    change: impl FnOnce(&mut Preferences) + Send + 'static,
     done: impl FnOnce(&mut App, Option<String>) + Send + 'static,
 ) {
-    let mut preferences = s.settings.preferences.clone();
-    change(&mut preferences);
-    save_then(s, |services| keep(services, preferences), |s, refused, _| done(s, refused));
+    save_then(s, |services| keep(services, change), |s, refused, _| done(s, refused));
 }

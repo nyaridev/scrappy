@@ -241,6 +241,7 @@ pub fn handed(s: &mut App, tx: &mut Tx) {
 pub fn library_is(s: &mut App, status: LibraryStatus, tx: &mut Tx) {
     s.library = Some(status);
     s.gallery = gallery::State::default();
+    s.pictures.forget_files();
     library_changed(s, tx);
 }
 

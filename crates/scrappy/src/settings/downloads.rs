@@ -24,8 +24,8 @@ const PLACES: &str = "{title} {id} {channel} {upload_date} {site} {user}";
 const WIDE: f32 = 220.0;
 
 // ── Private helpers ───────────────────────
-fn set(s: &mut App, change: impl FnOnce(&mut MediaOptions)) {
-    set_preferences(s, |all| change(&mut all.media));
+fn set(s: &mut App, change: impl FnOnce(&mut MediaOptions) + Clone + Send + 'static) {
+    set_preferences(s, move |all| change(&mut all.media));
 }
 
 fn running(s: &App, look: &Look) -> El {
@@ -58,7 +58,10 @@ fn saving(s: &App, look: &Look, layer: &mut Vec<El>) -> El {
         known.iter().map(|preset| SelectOption::new(preset.id.as_str(), preset.name.as_str())).collect();
     let first = known.first().map_or("", |preset| preset.id.as_str());
     let picked = media.preset.as_deref().unwrap_or(first);
-    let preset = select(s, "start-preset", &options, picked, |s, id| set(s, |media| media.preset = Some(id.into())));
+    let preset = select(s, "start-preset", &options, picked, |s, id| {
+        let id = Some(id.to_string());
+        set(s, |media| media.preset = id)
+    });
     let preset = labelled(look, WIDE, "Start with preset", None, preset.label("Preset").build(look, layer));
 
     let names = QUALITIES.map(|height| format!("{height}p"));
@@ -66,7 +69,8 @@ fn saving(s: &App, look: &Look, layer: &mut Vec<El>) -> El {
     options.extend(names.iter().map(|name| SelectOption::new(name.as_str(), name.as_str())));
     let picked = media.max_height.map_or_else(|| BEST.to_string(), |height| format!("{height}p"));
     let quality = select(s, "start-quality", &options, &picked, |s, name| {
-        set(s, |media| media.max_height = name.trim_end_matches('p').parse().ok());
+        let most = name.trim_end_matches('p').parse().ok();
+        set(s, move |media| media.max_height = most);
     });
     let hint = Some("Or the next lower one a video has.");
     let quality = labelled(look, WIDE, "Start with quality", hint, quality.label("Quality").build(look, layer));
@@ -80,15 +84,15 @@ fn saving(s: &App, look: &Look, layer: &mut Vec<El>) -> El {
         keep: |all, text| all.media.name_template = text.into(),
     };
     let options = [
-        switch(look, "subtitles", "Subtitles", media.subtitles, |s, on| set(s, |media| media.subtitles = on)),
+        switch(look, "subtitles", "Subtitles", media.subtitles, |s, on| set(s, move |media| media.subtitles = on)),
         switch(look, "embed-metadata", "Embed metadata", media.embed_metadata, |s, on| {
-            set(s, |media| media.embed_metadata = on);
+            set(s, move |media| media.embed_metadata = on);
         }),
         switch(look, "embed-thumbnail", "Embed thumbnail", media.embed_thumbnail, |s, on| {
-            set(s, |media| media.embed_thumbnail = on);
+            set(s, move |media| media.embed_thumbnail = on);
         }),
         switch(look, "embed-chapters", "Embed chapters", media.embed_chapters, |s, on| {
-            set(s, |media| media.embed_chapters = on);
+            set(s, move |media| media.embed_chapters = on);
         }),
     ];
     let mut parts = vec![fields(look, [preset, quality])];
@@ -104,7 +108,7 @@ fn saving(s: &App, look: &Look, layer: &mut Vec<El>) -> El {
         };
         parts.extend(languages.build(s, look));
         parts.push(switch(look, "auto-subtitles", "Auto-generated too", media.auto_subtitles, |s, on| {
-            set(s, |media| media.auto_subtitles = on);
+            set(s, move |media| media.auto_subtitles = on);
         }));
     }
     section(look, "Saving", &icons::SAVE, None, parts)

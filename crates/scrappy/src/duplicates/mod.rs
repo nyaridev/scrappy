@@ -5,13 +5,13 @@ mod view;
 
 // ── Imports ───────────────────────────────
 use std::collections::HashSet;
-use std::time::Duration;
 
 use iro_ui::rune::Tx;
 use scrappy_core::dedupe::{self, DuplicateRequest, Picture, Strictness};
 use scrappy_core::jobs::{JobId, JobResult};
 
 use crate::app::{App, View};
+use crate::wake::Wake;
 use crate::{format, gallery, reports};
 
 pub use view::view;
@@ -163,7 +163,7 @@ pub fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
     let Some(since) = page.since else { return false };
     let left = since + SHOW_AFTER - now;
     if left > 0.0 {
-        tx.wake_after(Duration::from_secs_f64(left));
+        Wake::Duplicates.after(tx, left);
         return false;
     }
     page.running = true;

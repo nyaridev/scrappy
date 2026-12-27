@@ -6,7 +6,7 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
-use iro_ui::rune::{Key, MediaKey, Player, PlayerState, Tx, WakeKey};
+use iro_ui::rune::{Key, MediaKey, Player, PlayerState, Tx};
 use scrappy_core::library::MediaView;
 use scrappy_core::media::{Remake, ShownCopy};
 use scrappy_core::settings::Player as Sound;
@@ -15,6 +15,7 @@ use super::{Shows, State, cant, set_full};
 use crate::app::{App, View};
 use crate::backend::Backend;
 use crate::preferences;
+use crate::wake::Wake;
 
 // ── Constants ─────────────────────────────
 pub const SPEEDS: [f32; 8] = [0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0];
@@ -22,11 +23,8 @@ pub const JUMP: f64 = 10.0;
 const VOLUME_STEP: f64 = 0.05;
 /// How long the pointer rests before the controls hide, in seconds.
 const REST: f64 = 2.5;
-/// The time shown moves on this often.
-const EVERY: Duration = Duration::from_millis(100);
-/// Each asks again at every poll, which without a key adds up to a poll every few milliseconds.
-const TICK: WakeKey = WakeKey::new(1);
-const SAVE: WakeKey = WakeKey::new(2);
+/// The time shown moves on this often, in seconds.
+const EVERY: f64 = 0.1;
 /// A playing video whose time stands still this long, in seconds, is drawn again.
 const STILL: f64 = 0.15;
 /// How close to its end a video counts as there, in seconds.
@@ -311,7 +309,7 @@ pub fn poll(s: &mut App, view: MediaView, now: f64, tx: &mut Tx) -> bool {
     let asked = seek.is_some() || volume.is_some();
     if let Some(changed) = s.viewer.as_ref().and_then(|viewer| viewer.sound_changed) {
         let left = changed + SAVED - now;
-        if left > 0.0 { tx.wake_after_key(SAVE, Duration::from_secs_f64(left)) } else { keep_sound(s) }
+        if left > 0.0 { Wake::Sound.after(tx, left) } else { keep_sound(s) }
     }
     let live = s.backend.is_live();
     let shown = s.view == View::Gallery;
@@ -339,7 +337,7 @@ pub fn poll(s: &mut App, view: MediaView, now: f64, tx: &mut Tx) -> bool {
     }
     let playing = own.player.is_playing();
     if playing || state == PlayerState::Loading || own.seeking.is_some() || own.player.is_seeking() {
-        tx.wake_after_key(TICK, EVERY);
+        Wake::Player.after(tx, EVERY);
     }
     let duration = own.player.duration().unwrap_or(0.0);
     let next = Now { playing, time: own.time().min(duration), duration };

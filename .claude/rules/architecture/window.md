@@ -16,7 +16,7 @@ One process: the window calls `scrappy-core` directly (ADR-0044). It doesn't dec
 - Their second closure gets the answer back on the window's thread, with the whole `App`. Check there that it's still
   wanted: the user may have typed something else by then.
 - Jobs report through `reports.rs`: `when_done` for the end, `of` for the progress. No page listens by itself.
-- Ask to be polled later with `tx.wake_after_key`, never `wake_after`, in anything that runs at each poll: unkeyed
+- Ask to be polled later through `wake.rs`, never with `tx.wake_after`, in anything that runs at each poll: plain
   waits pile up. A window at rest draws nothing; the smoke test and `RUNE_PERF_WARN` show when one does.
 
 ## Layout

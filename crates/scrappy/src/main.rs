@@ -28,6 +28,7 @@ mod theme;
 mod tools;
 mod update;
 mod viewer;
+mod wake;
 
 use iro_ui::rune::{self, AppSpec, Titlebar};
 use scrappy_core::settings::{Look, Settings, Store};

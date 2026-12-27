@@ -2,7 +2,6 @@
 //! types and sites it holds.
 
 // ── Imports ───────────────────────────────
-use std::time::Duration;
 
 use iro_ui::rune::{El, Tx, col, el, row};
 use iro_ui::style::Look;
@@ -18,6 +17,7 @@ use crate::parts::{card, head, kind, note};
 use crate::shell::center;
 use crate::shell::page::{WIDE, scrolling};
 use crate::theme::px;
+use crate::wake::Wake;
 
 mod tile;
 
@@ -39,6 +39,8 @@ pub struct State {
     stale: bool,
     loading: bool,
     read_at: f64,
+    /// Why the last read failed.
+    error: Option<String>,
     /// The bar and the part the pointer is on.
     day: Option<usize>,
     part: Option<usize>,
@@ -51,6 +53,14 @@ fn total(days: &[Day]) -> (u64, u64) {
     days.iter().fold((0, 0), |(files, bytes), day| (files + u64::from(day.files), bytes + day.bytes))
 }
 
+fn land(s: &mut App, read: Result<(Stats, Vec<RecentDownload>), String>, now: f64) {
+    (s.home.loading, s.home.read_at) = (false, now);
+    match read {
+        Ok((stats, recent)) => (s.home.stats, s.home.recent, s.home.error) = (Some(stats), recent, None),
+        Err(why) => s.home.error = Some(why),
+    }
+}
+
 fn load(s: &mut App) {
     (s.home.loading, s.home.stale) = (true, false);
     s.backend.run(
@@ -58,13 +68,7 @@ fn load(s: &mut App) {
             let root = services.library()?;
             Ok((library::stats(&root)?, library::recent(&root, RECENT)?))
         },
-        |s, read: Result<_, String>, tx| {
-            (s.home.loading, s.home.read_at) = (false, tx.clock());
-            match read {
-                Ok((stats, recent)) => (s.home.stats, s.home.recent) = (Some(stats), recent),
-                Err(why) => s.fail("Couldn't read the library", why, tx),
-            }
-        },
+        |s, read, tx| land(s, read, tx.clock()),
     );
 }
 
@@ -141,17 +145,22 @@ pub fn changed(s: &mut App) {
 
 /// Reads the library when it changed, while the page shows.
 pub fn poll(s: &mut App, now: f64, tx: &mut Tx) {
-    if s.view != View::Home || !s.ready() || s.home.loading || !(s.home.stale || s.home.stats.is_none()) {
+    let first = s.home.stats.is_none() && s.home.error.is_none();
+    if s.view != View::Home || !s.ready() || s.home.loading || !(s.home.stale || first) {
         return;
     }
     let left = s.home.read_at + RELOAD_EVERY - now;
-    if s.home.stats.is_some() && left > 0.0 {
-        return tx.wake_after(Duration::from_secs_f64(left));
+    if !first && left > 0.0 {
+        return Wake::Home.after(tx, left);
     }
     load(s);
 }
 
 pub fn view(s: &App, look: &Look) -> El {
+    if let Some(why) = &s.home.error {
+        let failed = EmptyState::new("Couldn't read the library").icon(&icons::ALERT_CIRCLE).text(why.as_str());
+        return center(look, failed.build(look));
+    }
     let Some(stats) = &s.home.stats else {
         return center(look, Spinner::new().build(look));
     };
@@ -164,4 +173,25 @@ pub fn view(s: &App, look: &Look) -> El {
     let recent = (!s.home.recent.is_empty()).then(|| recent(s, look));
     let parts = [Some(totals(s, look, stats)), recent, Some(beside)].into_iter().flatten().collect();
     scrolling(s, look, View::Home, WIDE, parts)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::fake;
+
+    #[test]
+    fn a_library_that_cant_be_read_is_read_again_only_once_it_changed() {
+        let mut s = fake::app();
+        (s.view, s.home) = (View::Home, State::default());
+        let mut tx = Tx::default();
+        poll(&mut s, 10.0, &mut tx);
+        assert!(s.home.loading, "the first read");
+        land(&mut s, Err("It's locked".into()), 10.0);
+        poll(&mut s, 20.0, &mut tx);
+        assert!(!s.home.loading);
+        changed(&mut s);
+        poll(&mut s, 30.0, &mut tx);
+        assert!(s.home.loading);
+    }
 }

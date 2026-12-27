@@ -22,8 +22,8 @@ const STRICTNESS: [(Strictness, &str); 3] =
 const WIDTH: f32 = NUMBER + 10.0;
 
 // ── Private helpers ───────────────────────
-fn set(s: &mut App, change: impl FnOnce(&mut StartValues)) {
-    set_preferences(s, |all| change(&mut all.starts));
+fn set(s: &mut App, change: impl FnOnce(&mut StartValues) + Clone + Send + 'static) {
+    set_preferences(s, move |all| change(&mut all.starts));
 }
 
 /// A whole number with its name over it, changing by `step`.
@@ -36,7 +36,7 @@ fn count(
     step: f64,
     keep: fn(&mut StartValues, u32),
 ) -> El {
-    let field = number(s, key, label, value, range, move |s, value| set(s, |starts| keep(starts, value)));
+    let field = number(s, key, label, value, range, move |s, value| set(s, move |starts| keep(starts, value)));
     labelled(look, WIDTH, label, None, field.step(step).build(look))
 }
 
@@ -61,13 +61,13 @@ pub fn view(s: &App, look: &Look) -> Vec<El> {
 
     let least = count(s, look, ("start-grab-kb", smallest), grab.min_kb, kb, 5.0, |all, kb| all.grab.min_kb = kb);
     let remove = switch(look, "start-grab-copies", "Remove duplicates", grab.remove_duplicates, |s, on| {
-        set(s, |starts| starts.grab.remove_duplicates = on);
+        set(s, move |starts| starts.grab.remove_duplicates = on);
     });
     let grab = section(look, "Grab", &icons::TARGET, None, vec![fields(look, [least]), remove]);
 
     let delay = f64::from(scrape.delay_ms) / 1000.0;
     let delay = decimal(s, "start-scrape-delay", "Delay (s)", delay, [0.0, 60.0], |s, seconds| {
-        set(s, |starts| starts.scrape.delay_ms = (seconds * 1000.0).round() as u32);
+        set(s, move |starts| starts.scrape.delay_ms = (seconds * 1000.0).round() as u32);
     });
     let numbers = [
         count(s, look, ("start-scrape-depth", "Depth"), scrape.depth, [1, 10], 1.0, |all, to| all.scrape.depth = to),
@@ -100,7 +100,7 @@ pub fn view(s: &App, look: &Look) -> Vec<El> {
     ];
     let engines = ENGINES.map(|(engine, name)| {
         let on = hunt.engines.contains(&engine);
-        let flip = move |s: &mut App| set(s, |starts| flip(&mut starts.hunt.engines, engine));
+        let flip = move |s: &mut App| set(s, move |starts| flip(&mut starts.hunt.engines, engine));
         Checkbox::new(on).key(format!("start-{name}")).label(name).on_toggle(flip).build(look)
     });
     let engines = Field::new("Image search engines").build(look, &[], |_, _| switches(look, engines));
@@ -113,7 +113,7 @@ pub fn view(s: &App, look: &Look) -> Vec<El> {
     let alike = Segmented::new("start-alike", &options, now).label("Matches").full(true);
     let alike = alike.on_pick(|s: &mut App, picked: &str| {
         if let Some((one, _)) = STRICTNESS.iter().find(|(_, name)| *name == picked) {
-            set_preferences(s, |all| all.duplicates = *one);
+            set_preferences(s, move |all| all.duplicates = *one);
         }
     });
     let alike = alike.build(look).w_full();

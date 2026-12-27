@@ -5,13 +5,13 @@ mod view;
 
 // ── Imports ───────────────────────────────
 use std::collections::HashSet;
-use std::time::Duration;
 
 use iro_ui::rune::Tx;
 use scrappy_core::jobs::{JobId, JobProgress, JobResult};
 use scrappy_core::media::{DownloadEntry, DownloadSource, DownloadState};
 
 use crate::app::App;
+use crate::wake::Wake;
 
 pub use view::view;
 
@@ -75,6 +75,8 @@ pub fn changed(s: &mut App) {
 /// Takes a finished download out of the list; its file stays.
 pub fn remove(s: &mut App, id: JobId) {
     s.downloads.entries.retain(|entry| entry.id != id);
+    // A read under way may still have it.
+    s.downloads.stale |= s.downloads.loading;
     s.backend.run(
         move |services| services.downloads.remove(id),
         |s, entries, tx| match entries {
@@ -89,6 +91,7 @@ pub fn remove(s: &mut App, id: JobId) {
 
 /// Takes out the finished ones, or only those from `source`.
 pub fn clear(s: &mut App, source: Option<DownloadSource>) {
+    s.downloads.stale |= s.downloads.loading;
     s.backend.run(move |services| services.downloads.clear(source), |s, entries, _| s.downloads.keep(entries));
 }
 
@@ -112,7 +115,7 @@ pub fn poll(s: &mut App, now: f64, tx: &mut Tx) {
     }
     let left = s.downloads.read_at + RELOAD_EVERY - now;
     if left > 0.0 {
-        tx.wake_after(Duration::from_secs_f64(left));
+        Wake::Downloads.after(tx, left);
     } else {
         load(s);
     }

@@ -10,7 +10,6 @@ pub mod text_menu;
 
 // ── Imports ───────────────────────────────
 use std::rc::Rc;
-use std::time::Duration;
 
 use iro_ui::rune::{Cx, El, ScrollSpec, col, el};
 use iro_ui::style::Look;
@@ -23,6 +22,7 @@ pub use notice::Notice;
 use crate::app::{App, Frame, View};
 use crate::parts::menu;
 use crate::theme::{self, color, px};
+use crate::wake::Wake;
 use crate::{download, downloads, gallery, grab, home, hunt, motion, scrape, settings, setup, update, viewer};
 
 // ── Private helpers ───────────────────────
@@ -104,7 +104,7 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
             tx.live_only();
         }
         // Windows says whether it snapped the window only once that's done.
-        tx.wake_after(Duration::from_millis(100));
+        Wake::Snapped.after(tx, 0.1);
     });
     let rounded = cfg!(windows) && s.frame == Frame::Custom && !s.snapped && !over && !cx.is_maximized();
     let radius = if rounded { px(&*look, "--iro-radius-2xl") } else { 0.0 };

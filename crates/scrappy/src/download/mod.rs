@@ -285,17 +285,23 @@ fn start(s: &mut App) {
         skip: s.download.skip.iter().cloned().collect(),
     };
     (s.download.starting, s.download.error) = (true, None);
+    let round = s.download.round;
     s.backend.ask(
         |services| async move {
             services.downloads.start(&services.jobs, services.settings.get().library_root, request).await
         },
-        |s, started, _| {
+        move |s, started, _| {
             s.download.starting = false;
             match started {
                 Ok(_) => {
-                    s.download.link = TextEdit::new("");
-                    // One started while listing doesn't need the rest of the list (ADR-0030).
-                    clear(s);
+                    // Another link may be there by now.
+                    if s.download.typed() == s.download.checked {
+                        s.download.link = TextEdit::new("");
+                    }
+                    if s.download.round == round {
+                        // One started while listing doesn't need the rest of the list (ADR-0030).
+                        clear(s);
+                    }
                     downloads::changed(s);
                 }
                 Err(why) => s.download.error = Some(why),

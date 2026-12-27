@@ -77,13 +77,13 @@ pub fn view(s: &App, look: &Look) -> [El; 2] {
     let facts = [Property::new("Version", s.update.status.current.as_str()).mono(), Property::new("System", SYSTEM)];
     let options = [
         switch(look, "check-for-updates", "Check for updates", all.check_updates, |s, on| {
-            set_preferences(s, |all| all.check_updates = on);
+            set_preferences(s, move |all| all.check_updates = on);
         }),
         switch(look, "start-with-system", START, all.start_with_system, |s, on| {
-            set_preferences(s, |all| all.start_with_system = on);
+            set_preferences(s, move |all| all.start_with_system = on);
         }),
         switch(look, "close-to-tray", TRAY, all.close_to_tray, |s, on| {
-            set_preferences(s, |all| all.close_to_tray = on);
+            set_preferences(s, move |all| all.close_to_tray = on);
         }),
     ];
     let place = if all.close_to_tray { "in the tray" } else { "minimized" };

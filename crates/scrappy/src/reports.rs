@@ -3,12 +3,12 @@
 
 // ── Imports ───────────────────────────────
 use std::collections::{HashMap, HashSet, VecDeque};
-use std::time::Duration;
 
 use iro_ui::rune::Tx;
 use scrappy_core::jobs::{JobEvent, JobId, JobProgress, JobResult};
 
 use crate::app::App;
+use crate::wake::Wake;
 use crate::{downloads, home};
 
 // ── Constants ─────────────────────────────
@@ -65,7 +65,7 @@ impl Heard {
         }
         let left = self.at + every - now;
         if left > 0.0 {
-            tx.wake_after(Duration::from_secs_f64(left));
+            Wake::Report(id).after(tx, left);
             return false;
         }
         (self.last, self.at) = (Some(heard), now);

@@ -4,7 +4,6 @@
 mod view;
 
 // ── Imports ───────────────────────────────
-use std::time::Duration;
 
 use iro_ui::rune::{TextEdit, Tx};
 use scrappy_core::crawl::{self, CrawlMode, CrawlRequest, CrawlStarted, MediaRequest};
@@ -12,6 +11,7 @@ use scrappy_core::jobs::{JobProgress, JobResult};
 
 use crate::app::{App, View};
 use crate::parts::finds::List;
+use crate::wake::Wake;
 use crate::{downloads, format, reports};
 
 pub use view::view;
@@ -215,7 +215,7 @@ pub fn poll(s: &mut App, now: f64, tx: &mut Tx) {
     }
     let left = s.scrape.read_at + READ_EVERY - now;
     if left > 0.0 {
-        return tx.wake_after(Duration::from_secs_f64(left));
+        return Wake::Scrape.after(tx, left);
     }
     (s.scrape.reading, s.scrape.stale) = (true, false);
     let asked = site.clone();

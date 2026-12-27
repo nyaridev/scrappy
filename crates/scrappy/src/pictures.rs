@@ -8,7 +8,6 @@ use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::Duration;
 
 use iro_ui::rune::{Image, ImageCache, ImageLimits, Tx};
 use scrappy_core::grab::{self, FindKind};
@@ -16,6 +15,7 @@ use scrappy_core::media::picture_bytes;
 
 use crate::app::App;
 use crate::backend::{Backend, Services};
+use crate::wake::Wake;
 
 // ── Constants ─────────────────────────────
 /// How many load at once.
@@ -69,6 +69,8 @@ pub struct Pictures {
     waiting: RefCell<Vec<Source>>,
     loading: Cell<usize>,
     asked: Cell<u64>,
+    /// The libraries so far: a file's picture from one before the last is dropped.
+    library: u32,
     /// When the first that isn't shown yet arrived.
     arrived: Option<f64>,
 }
@@ -126,6 +128,7 @@ impl Pictures {
             waiting: RefCell::default(),
             loading: Cell::default(),
             asked: Cell::default(),
+            library: 0,
             arrived: None,
         }
     }
@@ -157,6 +160,14 @@ impl Pictures {
         self.images.clone()
     }
 
+    /// Forgets the library's files: they're another library's from now on.
+    pub fn forget_files(&mut self) {
+        let file = |source: &Source| matches!(source, Source::File(_));
+        self.waiting.get_mut().retain(|source| !file(source));
+        self.slots.get_mut().retain(|source, _| !file(source));
+        self.library += 1;
+    }
+
     /// Asks again for the files that had no picture: the library or the tools changed.
     pub fn try_again(&mut self) {
         self.slots.get_mut().retain(|_, slot| !matches!(slot.picture, Picture::None));
@@ -167,22 +178,23 @@ impl Pictures {
         while self.loading.get() < AT_ONCE {
             let Some(source) = self.waiting.borrow_mut().pop() else { return };
             self.loading.set(self.loading.get() + 1);
-            let (images, asked) = (self.images.clone(), source.clone());
+            let (images, asked, library) = (self.images.clone(), source.clone(), self.library);
             self.backend.ask(
                 |services| async move {
                     let found = find(&services, asked).await?;
                     tokio::task::spawn_blocking(move || decode(&images, found)).await.ok().flatten()
                 },
-                move |s, image, tx| s.pictures.land(source, image, tx),
+                move |s, image, tx| s.pictures.land(source, library, image, tx),
             );
         }
     }
 
-    fn land(&mut self, source: Source, image: Option<Image>, tx: &mut Tx) {
+    fn land(&mut self, source: Source, library: u32, image: Option<Image>, tx: &mut Tx) {
         self.loading.set(self.loading.get() - 1);
         self.load();
+        let old = library != self.library && matches!(source, Source::File(_));
         let slots = self.slots.get_mut();
-        if let Some(slot) = slots.get_mut(&source) {
+        if let Some(slot) = slots.get_mut(&source).filter(|_| !old) {
             slot.picture = image.map_or(Picture::None, Picture::Ready);
         }
         if slots.len() > KEPT {
@@ -201,7 +213,7 @@ pub fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
     let Some(arrived) = s.pictures.arrived else { return false };
     let left = arrived + TOGETHER - now;
     if left > 0.0 {
-        tx.wake_after(Duration::from_secs_f64(left));
+        Wake::Pictures.after(tx, left);
         return false;
     }
     s.pictures.arrived = None;
