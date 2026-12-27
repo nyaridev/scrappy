@@ -6,9 +6,11 @@ mod backend;
 mod config;
 mod download;
 mod downloads;
+mod duplicates;
 #[cfg(any(test, debug_assertions))]
 mod fake;
 mod format;
+mod gallery;
 mod grab;
 mod home;
 mod hunt;

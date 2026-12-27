@@ -32,17 +32,24 @@ pub fn scrolling(s: &App, look: &Look, view: View, widest: f32, parts: Vec<El>) 
     let gap = px(look, "--iro-space-4");
     let column =
         col().w_full().max_w(widest + gap * 2.0).px(gap).pt(px(look, "--iro-space-2")).pb(px(look, "--iro-space-8"));
-    let column = column.gap(gap).children(parts);
+    scroller(s, view).items_center().child(column.gap(gap).children(parts))
+}
+
+/// What scrolls on the page of `view`; it's as far down as it was left when the page opens again.
+pub fn scroller(s: &App, view: View) -> El {
     let scrolled = s.scrolled.clone();
     col()
         .w_full()
         .grow(1.0)
         .min_h(0.0)
-        .items_center()
         .scroll(ScrollSpec::default())
         .on_scroll_offset(move |at| _ = scrolled.borrow_mut().insert(view, at.offset[1]))
-        .child(column)
         .key(key(view))
+}
+
+/// Another list took the page's place: it starts at its top.
+pub fn to_top(view: View, tx: &mut Tx) {
+    tx.scroll_to_instant(key(view), 0.0, 0.0);
 }
 
 /// Scrolls the page that just opened to where it was.

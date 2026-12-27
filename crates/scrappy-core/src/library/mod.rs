@@ -17,7 +17,7 @@ pub mod template;
 pub use catalog::{Record, record};
 pub use disk::{Disk, OnChange};
 pub use folder::{FolderCheck, LibraryStatus, check, setup, status};
-pub use gallery::{GalleryFolder, GalleryItem, GalleryPage, GalleryQuery, GallerySort, page, picture};
+pub use gallery::{Gallery, GalleryFolder, GalleryItem, GalleryQuery, GallerySort, gallery, picture};
 pub use history::{Day, RecentDownload, Stats, Tally, locate, recent, sources, stats, today};
 pub use images::{ImageRow, forget, images, set_fingerprints};
 pub use relocate::{check_move, start_move};

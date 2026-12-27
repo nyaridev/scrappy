@@ -16,7 +16,9 @@ use crate::parts::{fields, menu};
 use crate::pictures::Pictures;
 use crate::shell::{curtain, page, text_menu};
 use crate::system::{edge, start};
-use crate::{config, download, downloads, grab, home, hunt, pictures, preferences, reports, scrape};
+use crate::{
+    config, download, downloads, duplicates, gallery, grab, home, hunt, pictures, preferences, reports, scrape,
+};
 
 // ── Types ─────────────────────────────────
 /// How the window is framed: `Custom` draws its own title bar, `Overlay` has macOS's buttons over the header,
@@ -74,6 +76,9 @@ pub struct App {
     pub grab: grab::State,
     pub scrape: scrape::State,
     pub hunt: hunt::State,
+    pub gallery: gallery::State,
+    /// The duplicate finder, while it's open.
+    pub duplicates: Option<duplicates::State>,
     pub fields: fields::State,
     /// The right-click menu of a tile or a row.
     pub menu: Option<menu::State>,
@@ -118,6 +123,8 @@ impl App {
             grab: grab::State::default(),
             scrape: scrape::State::default(),
             hunt: hunt::State::default(),
+            gallery: gallery::State::default(),
+            duplicates: None,
             fields: fields::State::default(),
             menu: None,
             scrolled: page::Scrolled::default(),
@@ -212,6 +219,7 @@ pub fn handed(s: &mut App, tx: &mut Tx) {
 pub fn library_changed(s: &mut App, _: &mut Tx) {
     s.pictures.try_again();
     home::changed(s);
+    gallery::changed(s);
 }
 
 /// The window closed, however it was: without "Close to tray" that ends the app.
@@ -238,6 +246,8 @@ pub fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
     grab::poll(s, now, tx);
     scrape::poll(s, now, tx);
     hunt::poll(s, now, tx);
+    gallery::poll(s, now, tx);
+    let scan = duplicates::poll(s, now, tx);
     let pictures = pictures::poll(s, now, tx);
-    pictures | toasts | snapped | curtain | acted
+    pictures | scan | toasts | snapped | curtain | acted
 }

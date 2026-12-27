@@ -359,15 +359,8 @@ mod tests {
         assert!(read("blog/post/index.html").contains(r#"href="../../index.html""#));
         assert_eq!(read("css/site.css"), r#"@import "base.css"; body { background: url(../img/bg.png) }"#);
         assert!(mirror.join("css/base.css").is_file() && mirror.join("img/bg.png").is_file());
-        let query = GalleryQuery {
-            kind: Some("site".into()),
-            folder: None,
-            search: None,
-            sort: GallerySort::Newest,
-            offset: 0,
-            limit: 10,
-        };
-        let rows = library::page(&root, &library::Disk::new(Arc::new(|| {})), &query).unwrap();
+        let query = GalleryQuery { kind: Some("site".into()), folder: None, search: None, sort: GallerySort::Newest };
+        let rows = library::gallery(&root, &library::Disk::new(Arc::new(|| {})), &query).unwrap();
         assert_eq!(
             rows.items.iter().map(|item| item.path.as_str()).collect::<Vec<_>>(),
             ["Sites/127.0.0.1/index.html"]

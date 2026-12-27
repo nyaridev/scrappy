@@ -25,7 +25,8 @@ use crate::app::App;
 use crate::format;
 use crate::theme::{px, words};
 
-pub use look::{KINDS, KindLook, look_of};
+pub use look::{KINDS, look_of};
+pub use status::solid;
 
 // ── Constants ─────────────────────────────
 /// How wide a page with finds gets.

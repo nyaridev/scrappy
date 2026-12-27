@@ -18,8 +18,6 @@ use super::history::locate;
 use super::serve::{MediaView, view_of};
 
 // ── Constants ─────────────────────────────
-/// The most files one page holds (a reload asks for every row the window shows).
-const MAX_PAGE: u32 = 1000;
 /// A file's kind by its extension, when the catalog doesn't know it.
 const VIDEO: &[&str] = &["mp4", "mkv", "webm", "mov", "avi", "m4v", "flv", "ts", "wmv"];
 const AUDIO: &[&str] = &["mp3", "m4a", "opus", "ogg", "flac", "wav", "aac", "wma"];
@@ -51,10 +49,8 @@ pub enum GallerySort {
     Name,
 }
 
-/// One page of the gallery: what to filter by, how to sort, and where the page starts.
-#[derive(Debug, Clone, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(export)]
+/// What the gallery shows: what to filter by and how to sort.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GalleryQuery {
     pub kind: Option<String>,
     /// Only files in this folder (relative, `/` separators) and its subfolders.
@@ -62,8 +58,6 @@ pub struct GalleryQuery {
     /// Matched anywhere in the file's path, ignoring case.
     pub search: Option<String>,
     pub sort: GallerySort,
-    pub offset: u32,
-    pub limit: u32,
 }
 
 /// One file in the gallery.
@@ -99,14 +93,13 @@ pub struct GalleryFolder {
     pub files: u32,
 }
 
-/// A page of files, how many match in all, the kinds the library holds (for the filter) and its folders, in name
+/// The files that match, the kinds the library holds (for the filter) and its folders, in name
 /// order (for the sidebar).
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
-pub struct GalleryPage {
+pub struct Gallery {
     pub items: Vec<GalleryItem>,
-    pub total: u32,
     pub kinds: Vec<String>,
     pub folders: Vec<GalleryFolder>,
 }
@@ -188,8 +181,8 @@ fn item(file: &DiskFile, known: Option<&Known>) -> GalleryItem {
 }
 
 // ── Public API ────────────────────────────
-/// The page of the library at `root` that `query` asks for, from the files `disk` finds there.
-pub fn page(root: &Path, disk: &Disk, query: &GalleryQuery) -> Result<GalleryPage, String> {
+/// The files of the library at `root` that `query` asks for, from what `disk` finds there.
+pub fn gallery(root: &Path, disk: &Disk, query: &GalleryQuery) -> Result<Gallery, String> {
     let files = disk.files(root)?;
     let known = known(root)?;
     let all: Vec<GalleryItem> = files.iter().map(|file| item(file, known.get(&file.path))).collect();
@@ -215,9 +208,7 @@ pub fn page(root: &Path, disk: &Disk, query: &GalleryQuery) -> Result<GalleryPag
         GallerySort::Largest => items.sort_by(|a, b| b.bytes.cmp(&a.bytes).then_with(|| a.path.cmp(&b.path))),
         GallerySort::Name => items.sort_by_cached_key(|item| (item.name.to_lowercase(), item.path.clone())),
     }
-    let total = u32::try_from(items.len()).unwrap_or(u32::MAX);
-    let items = items.into_iter().skip(query.offset as usize).take(query.limit.min(MAX_PAGE) as usize).collect();
-    Ok(GalleryPage { items, total, kinds: kinds.into_iter().collect(), folders })
+    Ok(Gallery { items, kinds: kinds.into_iter().collect(), folders })
 }
 
 /// The library picture at `path` as a `data:` URL, for the lightbox. `None` for a file the window can't show (not a
@@ -235,7 +226,7 @@ pub fn picture(root: &Path, path: &str) -> Result<Option<String>, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{GalleryQuery, GallerySort, page, picture};
+    use super::{GalleryQuery, GallerySort, gallery, picture};
     use crate::library::catalog::{self, Record};
     use crate::library::disk::Disk;
     use std::fs;
@@ -257,7 +248,7 @@ mod tests {
     }
 
     fn query(sort: GallerySort) -> GalleryQuery {
-        GalleryQuery { kind: None, folder: None, search: None, sort, offset: 0, limit: 50 }
+        GalleryQuery { kind: None, folder: None, search: None, sort }
     }
 
     #[test]
@@ -278,7 +269,7 @@ mod tests {
         add(root, "Videos/b/gone.mp4", "video", "b", 50);
         let disk = Disk::new(Arc::new(|| {}));
         let names = |query: &GalleryQuery| {
-            page(root, &disk, query).unwrap().items.into_iter().map(|item| item.name).collect::<Vec<_>>()
+            gallery(root, &disk, query).unwrap().items.into_iter().map(|item| item.name).collect::<Vec<_>>()
         };
 
         assert_eq!(
@@ -295,9 +286,7 @@ mod tests {
         let prefix = GalleryQuery { folder: Some("Videos/".into()), ..query(GallerySort::Name) };
         assert!(names(&prefix).is_empty(), "a folder is matched whole, not as text");
 
-        let second = GalleryQuery { offset: 1, limit: 1, ..query(GallerySort::Name) };
-        let found = page(root, &disk, &second).unwrap();
-        assert_eq!((found.total, found.items.len(), found.items[0].name.as_str()), (4, 1, "Apple 100%.mp4"));
+        let found = gallery(root, &disk, &percent).unwrap();
         assert_eq!(found.kinds, ["image", "social", "video"]);
         let folders: Vec<_> = found.folders.iter().map(|folder| (folder.path.as_str(), folder.files)).collect();
         assert_eq!(folders, [("Images", 1), ("Images/a", 1), ("Videos", 3), ("Videos/b", 3)]);

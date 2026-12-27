@@ -57,6 +57,11 @@ impl Room {
         self.columns(0.0, width, width / 2.0, 0.0) < 2
     }
 
+    /// The window's width, for the height of rows not drawn yet; `columns` says when the view runs again.
+    pub fn width(&self) -> f32 {
+        self.width.get()
+    }
+
     /// The window's height, for what opens over it: the view runs at each step of a resize then.
     pub fn height(&self) -> f32 {
         self.height.get()

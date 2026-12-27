@@ -11,7 +11,9 @@ use crate::backend::Backend;
 use crate::shell::curtain;
 use crate::{download, grab, hunt, scrape};
 
-pub use made_up::{channel, downloads, hunt_status, many_downloads, packs, page, playlist, profile, video};
+pub use made_up::{
+    channel, downloads, duplicates, gallery, hunt_status, many_downloads, packs, page, playlist, profile, video,
+};
 
 // ── Constants ─────────────────────────────
 pub const SCENES: &[Scene] = &[
@@ -93,6 +95,26 @@ pub const SCENES: &[Scene] = &[
         *s = hunted(None);
         hunt::pretend_editor(s);
     }),
+    ("gallery", |s| *s = library(400)),
+    ("gallery-dark", |s| *s = dark(library(400))),
+    ("gallery-folder", |s| {
+        *s = library(400);
+        crate::gallery::pretend_folder(s, "Videos/example/Workshop");
+    }),
+    ("gallery-many", |s| *s = library(50_000)),
+    ("gallery-none", |s| *s = library(0)),
+    ("gallery-delete", |s| {
+        *s = library(40);
+        crate::gallery::pretend_delete(s, "Videos/example");
+    }),
+    ("duplicates", |s| {
+        *s = library(40);
+        crate::duplicates::pretend(s, duplicates());
+    }),
+    ("duplicates-dark", |s| {
+        *s = dark(library(40));
+        crate::duplicates::pretend(s, duplicates());
+    }),
     ("settings", |s| *s = App { view: View::Settings, ..app() }),
 ];
 
@@ -129,6 +151,14 @@ fn hunted(status: Option<scrappy_core::hunt::HuntStatus>) -> App {
     if open {
         hunt::pretend_open(&mut s);
     }
+    s
+}
+
+/// The Gallery with `count` files.
+fn library(count: u32) -> App {
+    let mut s = App { view: View::Gallery, ..app() };
+    let (items, folders) = gallery(count);
+    crate::gallery::pretend(&mut s, items, folders);
     s
 }
 

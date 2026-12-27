@@ -6,7 +6,7 @@ use iro_ui::rune::{El, IntoPressHandler, col, el, row};
 use iro_ui::style::Look;
 use iro_ui::{Badge, headless, tooltip};
 
-use super::{Thumb, files, kind, note};
+use super::{Thumb, files, finds, kind, note};
 use crate::app::App;
 use crate::pictures::Source;
 use crate::theme::{color, px, words};
@@ -27,9 +27,7 @@ impl Tile<'_> {
         let kind = kind(self.kind);
         let space = |n: u8| px(look, &format!("--iro-space-{n}"));
         let thumb = Thumb::new(Some(Source::File(self.path.into())), kind.icon).whole().icon_size(28.0).build(s, look);
-        // A badge lets what's under it through.
-        let badge = Badge::new(kind.one).icon(kind.icon).build(look);
-        let badge = row().radius(99.0).fill(color(look, "--iro-surface")).child(badge);
+        let badge = finds::solid(look, Badge::new(kind.one).icon(kind.icon));
         let badge = el().pin(Some(space(2)), None, None, Some(space(2))).child(badge).inert();
         let radius = px(look, "--iro-radius-lg");
         let picture = el().w_full().radius(radius).focus_ring(2.0, 2.0, color(look, "--iro-focus"));

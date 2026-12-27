@@ -16,12 +16,12 @@ use super::{
     ENGINES, KINDS, Setup, YOUR_PACKS, can_start, choose, packs, progress, running, setup, shown_packs, start,
 };
 use crate::app::{App, View};
-use crate::format;
 use crate::parts::room::tiles;
 use crate::parts::{self, fields, note, stop_button};
 use crate::shell::Notice;
 use crate::shell::page::{COLUMN, scrolling};
 use crate::theme::{px, words};
+use crate::{duplicates, format};
 
 // ── Constants ─────────────────────────────
 const MAX_PAGES: u32 = 50;
@@ -150,6 +150,9 @@ fn actions(s: &App, look: &Look, setup: &Setup) -> El {
 
 // ── Public API ────────────────────────────
 pub fn view(s: &App, look: &Rc<Look>, layer: &mut Vec<El>) -> El {
+    if let Some(page) = duplicates::view(s, look, View::Hunt, layer) {
+        return page;
+    }
     let mut all = Vec::new();
     let problems = s.hunt.packs.as_ref().map_or(&[][..], |packs| &packs.problems);
     if !problems.is_empty() {

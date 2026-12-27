@@ -1,10 +1,11 @@
 //! Made up: a library, downloads and links that don't exist, for scenes and tests.
 
 // ── Imports ───────────────────────────────
+use scrappy_core::dedupe::Picture;
 use scrappy_core::grab::{Find, FindKind, Kept, PageScan};
 use scrappy_core::hunt::{HuntSource, HuntStatus, Pack, Packs, SourceState};
 use scrappy_core::jobs::{JobPhase, JobProgress};
-use scrappy_core::library::{Day, RecentDownload, Stats, Tally};
+use scrappy_core::library::{Day, GalleryFolder, GalleryItem, MediaView, RecentDownload, Stats, Tally};
 use scrappy_core::media::{DownloadEntry, DownloadSource, DownloadState, ListEntry, Probe, Section};
 
 use crate::format;
@@ -257,4 +258,58 @@ pub fn hunt_status() -> HuntStatus {
         source("Any site", SourceState::Waiting, [0, 0, 0], None),
     ];
     HuntStatus { sources, removing: false, removed: None }
+}
+
+/// A library of `count` files and its folders.
+pub fn gallery(count: u32) -> (Vec<GalleryItem>, Vec<GalleryFolder>) {
+    let item = |i: u32| {
+        let title = TITLES[(i % 8) as usize];
+        let (folder, extension, kind, view) = match i % 5 {
+            0 | 1 => ("Videos/example/Workshop", "mp4", "video", Some(MediaView::Video)),
+            2 => ("Images/lighthouses", "jpg", "image", Some(MediaView::Picture)),
+            3 => ("Social/bluesky/example", "jpg", "social", Some(MediaView::Picture)),
+            _ => ("Audio/example", "mp3", "audio", Some(MediaView::Audio)),
+        };
+        let name = format!("{title} {i:05}.{extension}");
+        GalleryItem {
+            path: format!("{folder}/{name}"),
+            name,
+            kind: kind.into(),
+            site: Some("example".into()),
+            user: None,
+            bytes: 2_300_000 + u64::from(i % 97) * 1_900_000,
+            duration: (i % 5 < 2 || i % 5 == 4).then(|| f64::from(40 + i % 3_000)),
+            downloaded_at: format::now() - i64::from(i) * 900,
+            view,
+        }
+    };
+    let folder = |(path, share): (&str, u32)| GalleryFolder { path: path.into(), files: count * share / 5 };
+    let folders = [
+        ("Audio", 1),
+        ("Audio/example", 1),
+        ("Images", 1),
+        ("Images/lighthouses", 1),
+        ("Social", 1),
+        ("Social/bluesky", 1),
+        ("Social/bluesky/example", 1),
+        ("Videos", 2),
+        ("Videos/example", 2),
+        ("Videos/example/Workshop", 2),
+    ];
+    ((0..count).map(item).collect(), folders.map(folder).into())
+}
+
+/// Three groups of copies, each one's best first.
+pub fn duplicates() -> Vec<Vec<Picture>> {
+    let copy = |group: usize, i: u32| Picture {
+        path: format!("Images/lighthouses/{} {i}.jpg", TITLES[group]),
+        name: format!("{} {i}.jpg", TITLES[group]),
+        width: 2400 / (i + 1),
+        height: 1600 / (i + 1),
+        bytes: 1_840_000 / u64::from(i + 1),
+        format: "JPG".into(),
+        quality: Some(94 - (i * 9) as u8),
+        hash: 0,
+    };
+    [2, 6, 3].into_iter().enumerate().map(|(group, copies)| (0..copies).map(|i| copy(group, i)).collect()).collect()
 }
