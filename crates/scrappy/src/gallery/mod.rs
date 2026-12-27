@@ -6,14 +6,15 @@ mod view;
 
 // ── Imports ───────────────────────────────
 use std::collections::HashSet;
+use std::ops::Range;
 use std::rc::Rc;
-use std::time::Duration;
 
 use iro_ui::rune::{TextEdit, Tx};
 use scrappy_core::library::{self, GalleryFolder, GalleryItem, GalleryQuery, GallerySort};
 
 use crate::app::{App, View};
 use crate::shell::page;
+use crate::wake::Wake;
 
 pub use view::view;
 
@@ -39,6 +40,8 @@ pub struct State {
     folders: Vec<GalleryFolder>,
     /// Folders whose subfolders show.
     open: HashSet<String>,
+    /// The sidebar's rows that are drawn.
+    drawn: Range<usize>,
     /// What was read last; none before the first time.
     read: Option<GalleryQuery>,
     /// Something was read, so there's a list to show.
@@ -62,6 +65,7 @@ impl Default for State {
             kinds: Vec::new(),
             folders: Vec::new(),
             open: HashSet::new(),
+            drawn: folders::drawn(0.0, 0.0),
             read: None,
             loaded: false,
             loading: false,
@@ -163,7 +167,7 @@ pub fn poll(s: &mut App, now: f64, tx: &mut Tx) {
     if s.gallery.stale {
         let left = s.gallery.read_at + RELOAD_EVERY - now;
         if left > 0.0 {
-            return tx.wake_after(Duration::from_secs_f64(left));
+            return Wake::Gallery.after(tx, left);
         }
         load(s);
     }

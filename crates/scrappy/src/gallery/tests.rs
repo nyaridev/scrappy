@@ -37,3 +37,24 @@ fn a_large_library_draws_only_the_rows_in_view() {
     assert!(rt.find("tiles-0").is_some());
     assert!(rt.find("tiles-40").is_none());
 }
+
+#[test]
+fn a_library_of_many_folders_draws_only_those_in_view() {
+    let mut s = App { view: View::Gallery, ..fake::app() };
+    let folder = |path: String| GalleryFolder { path, files: 1 };
+    let mut folders = vec![folder("Social".into())];
+    folders.extend((0..1000).map(|i| folder(format!("Social/user_{i:04}"))));
+    folders.push(folder("Videos".into()));
+    pretend(&mut s, fake::gallery(4).0, folders);
+    let mut rt = Runtime::new(s, shell::view, (1200.0, 780.0), Env::new(false, 1.0));
+    rt.frame(0.0);
+    assert!(rt.find("folder-Videos").is_some(), "a closed folder's own don't count");
+    rt.click("arrow-Social");
+    rt.frame(0.1);
+    assert!(rt.find("folder-Social/user_0010").is_some() && rt.find("folder-Social/user_0100").is_none());
+    rt.update(|_, tx| tx.scroll_to_instant("folders", 0.0, f32::MAX));
+    for i in 2..6 {
+        rt.frame(f64::from(i) / 10.0);
+    }
+    assert!(rt.find("folder-Videos").is_some() && rt.find("folder-Social/user_0010").is_none());
+}

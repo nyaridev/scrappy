@@ -3,7 +3,10 @@
 //! manager, or deletes one below the top level (ADR-0022).
 
 // ── Imports ───────────────────────────────
-use iro_ui::rune::{El, Icon, Key, KeyEvent, ScrollSpec, Tx, col, el, icon, row};
+use std::collections::HashSet;
+use std::ops::Range;
+
+use iro_ui::rune::{El, Icon, Key, KeyEvent, ScrollPos, ScrollSpec, Tx, col, el, icon, row};
 use iro_ui::style::Look;
 use iro_ui::{MenuAction, MenuEntry, headless, icons};
 use scrappy_core::library::GalleryFolder;
@@ -18,6 +21,10 @@ use crate::theme::{color, px, words};
 // ── Constants ─────────────────────────────
 pub const WIDTH: f32 = 208.0;
 const ROW: f32 = 30.0;
+/// A row with the gap under it.
+const STEP: f32 = ROW + 1.0;
+/// The rows drawn change this many at a time, with as many more on both sides of those in view.
+const CHUNK: usize = 16;
 const INDENT: f32 = 14.0;
 const DELETE: &str = "Delete";
 
@@ -34,11 +41,6 @@ struct Line<'a> {
 }
 
 // ── Private helpers ───────────────────────
-/// The folder a folder is in; empty for one at the top.
-fn parent(path: &str) -> &str {
-    path.rsplit_once('/').map_or("", |(parent, _)| parent)
-}
-
 fn toggle(s: &mut App, path: &str) {
     if !s.gallery.open.remove(path) {
         s.gallery.open.insert(path.into());
@@ -101,28 +103,57 @@ fn line(s: &App, look: &Look, line: &Line) -> El {
     }
 }
 
-/// The folders in `parent`, each followed by its own when it's open.
-fn lines(s: &App, look: &Look, folders: &[GalleryFolder], inside: &str, depth: usize, all: &mut Vec<El>) {
-    for folder in folders.iter().filter(|folder| parent(&folder.path) == inside) {
+fn is_in(path: &str, folder: &str) -> bool {
+    path.strip_prefix(folder).is_some_and(|rest| rest.starts_with('/'))
+}
+
+/// The folders that show, those in a closed one left out. Each comes right before its own in `folders`.
+fn lines<'a>(folders: &'a [GalleryFolder], open: &HashSet<String>) -> Vec<Line<'a>> {
+    let mut lines =
+        vec![Line { path: None, name: "All files", icon: &icons::IMAGES, depth: 0, files: None, open: None }];
+    let mut closed: Option<&str> = None;
+    for (i, folder) in folders.iter().enumerate() {
         let path = folder.path.as_str();
-        let has = folders.iter().any(|other| parent(&other.path) == path);
-        let open = has && s.gallery.open.contains(path);
-        let name = path.rsplit('/').next().unwrap_or(path);
-        let icon = if open { &icons::FOLDER_OPEN } else { &icons::FOLDER };
-        let files = Some(folder.files);
-        all.push(line(s, look, &Line { path: Some(path), name, icon, depth, files, open: has.then_some(open) }));
-        if open {
-            lines(s, look, folders, path, depth + 1, all);
+        if closed.is_some_and(|closed| is_in(path, closed)) {
+            continue;
         }
+        let has = folders.get(i + 1).is_some_and(|next| is_in(&next.path, path));
+        let open = has && open.contains(path);
+        closed = (has && !open).then_some(path);
+        lines.push(Line {
+            path: Some(path),
+            name: path.rsplit('/').next().unwrap_or(path),
+            icon: if open { &icons::FOLDER_OPEN } else { &icons::FOLDER },
+            depth: path.matches('/').count(),
+            files: Some(folder.files),
+            open: has.then_some(open),
+        });
     }
+    lines
 }
 
 // ── Public API ────────────────────────────
+/// The rows to draw with the list `down` from its top, in points, and `tall`.
+pub fn drawn(down: f32, tall: f32) -> Range<usize> {
+    let chunk = |at: f32| (at.max(0.0) / STEP) as usize / CHUNK;
+    chunk(down).saturating_sub(1) * CHUNK..(chunk(down + tall) + 2) * CHUNK
+}
+
 pub fn view(s: &App, look: &Look) -> El {
-    let first = Line { path: None, name: "All files", icon: &icons::IMAGES, depth: 0, files: None, open: None };
-    let mut all = vec![line(s, look, &first)];
-    lines(s, look, &s.gallery.folders, "", 0, &mut all);
-    let list = col().w_full().gap(1.0).role("navigation").label("Folders").focus_group().children(all);
+    let all = lines(&s.gallery.folders, &s.gallery.open);
+    // By hand: the window's one virtual list is the tiles.
+    let (from, to) = (s.gallery.drawn.start.min(all.len()), s.gallery.drawn.end.min(all.len()));
+    let space = |rows: usize| el().w_full().h(rows as f32 * STEP);
+    let shown = all[from..to].iter().map(|one| line(s, look, one).mb(STEP - ROW));
+    let list = col().w_full().role("navigation").label("Folders").focus_group();
+    let list = list.child(space(from).key("above")).children(shown).child(space(all.len() - to).key("below"));
     let bottom = px(look, "--iro-space-4");
-    col().w(WIDTH).h_full().scroll(ScrollSpec::default()).key("folders").child(list.pb(bottom))
+    let list = col().w(WIDTH).h_full().scroll(ScrollSpec::default()).key("folders").child(list.pb(bottom));
+    list.on_scroll_offset_state(|s: &mut App, at: ScrollPos, tx: &mut Tx| {
+        let drawn = drawn(at.offset[1], at.viewport[1]);
+        if s.gallery.drawn == drawn {
+            tx.live_only();
+        }
+        s.gallery.drawn = drawn;
+    })
 }

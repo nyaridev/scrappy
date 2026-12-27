@@ -70,8 +70,8 @@ pub struct GalleryFolder {
     pub files: u32,
 }
 
-/// The files that match, the kinds the library holds (for the filter) and its folders, in name
-/// order (for the sidebar).
+/// The files that match, the kinds the library holds (for the filter) and its folders, each followed by its own (for the
+/// sidebar).
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Gallery {
@@ -127,7 +127,8 @@ fn kind_of(path: &str) -> &'static str {
     }
 }
 
-/// Every folder that holds a file, with its count of files (subfolders' included), sorted by name a level at a time.
+/// Every folder that holds a file, with its count of files (subfolders' included), sorted by name a level at a time: each
+/// is followed by all of its own.
 fn folders(items: &[GalleryItem]) -> Vec<GalleryFolder> {
     let mut counts: HashMap<&str, u32> = HashMap::new();
     for item in items {
@@ -138,7 +139,9 @@ fn folders(items: &[GalleryItem]) -> Vec<GalleryFolder> {
     }
     let mut folders: Vec<GalleryFolder> =
         counts.into_iter().map(|(path, files)| GalleryFolder { path: path.to_string(), files }).collect();
-    folders.sort_by_cached_key(|folder| folder.path.to_lowercase().split('/').map(str::to_string).collect::<Vec<_>>());
+    // The name as it is too: two that differ only in case, as Linux has them, each keep theirs together.
+    let name = |part: &str| (part.to_lowercase(), part.to_string());
+    folders.sort_by_cached_key(|folder| folder.path.split('/').map(name).collect::<Vec<_>>());
     folders
 }
 
