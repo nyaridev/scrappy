@@ -16,7 +16,7 @@ use crate::parts::{fields, menu};
 use crate::pictures::Pictures;
 use crate::shell::{curtain, page, text_menu};
 use crate::system::{edge, start};
-use crate::{config, download, downloads, home, pictures, preferences, reports};
+use crate::{config, download, downloads, grab, home, hunt, pictures, preferences, reports, scrape};
 
 // ── Types ─────────────────────────────────
 /// How the window is framed: `Custom` draws its own title bar, `Overlay` has macOS's buttons over the header,
@@ -71,6 +71,9 @@ pub struct App {
     pub pictures: Pictures,
     pub home: home::State,
     pub download: download::State,
+    pub grab: grab::State,
+    pub scrape: scrape::State,
+    pub hunt: hunt::State,
     pub fields: fields::State,
     /// The right-click menu of a tile or a row.
     pub menu: Option<menu::State>,
@@ -112,6 +115,9 @@ impl App {
             downloads: downloads::State::default(),
             home: home::State::default(),
             download: download::State::default(),
+            grab: grab::State::default(),
+            scrape: scrape::State::default(),
+            hunt: hunt::State::default(),
             fields: fields::State::default(),
             menu: None,
             scrolled: page::Scrolled::default(),
@@ -165,6 +171,9 @@ impl App {
 pub fn show(s: &mut App, view: View) {
     s.arrived |= s.view != view;
     s.view = view;
+    if view == View::Hunt {
+        hunt::opened(s);
+    }
 }
 
 /// Does what was picked in the tray's menu; all but Quit bring the window to the front.
@@ -189,6 +198,14 @@ pub fn started_again(s: &mut App, start: LaunchArgs, tx: &mut Tx) {
 /// The extension handed a page over: it opens in Grab.
 pub fn handed(s: &mut App, tx: &mut Tx) {
     pick(s, Pick::Show(View::Grab), tx);
+    s.backend.run(
+        |services| services.inbox.take(),
+        |s, page, _| {
+            if let Some(page) = page {
+                grab::show(s, page);
+            }
+        },
+    );
 }
 
 /// Something in the library folder changed.
@@ -218,6 +235,9 @@ pub fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
     downloads::poll(s, now, tx);
     home::poll(s, now, tx);
     download::poll(s, now, tx);
+    grab::poll(s, now, tx);
+    scrape::poll(s, now, tx);
+    hunt::poll(s, now, tx);
     let pictures = pictures::poll(s, now, tx);
     pictures | toasts | snapped | curtain | acted
 }

@@ -8,10 +8,10 @@ use scrappy_core::settings::{Settings, Theme};
 
 use crate::app::{App, Frame, Scene, View};
 use crate::backend::Backend;
-use crate::download;
 use crate::shell::curtain;
+use crate::{download, grab, hunt, scrape};
 
-pub use made_up::{channel, downloads, many_downloads, playlist, profile, video};
+pub use made_up::{channel, downloads, hunt_status, many_downloads, packs, page, playlist, profile, video};
 
 // ── Constants ─────────────────────────────
 pub const SCENES: &[Scene] = &[
@@ -69,6 +69,30 @@ pub const SCENES: &[Scene] = &[
         *s = App { view: View::Downloads, ..app() };
         s.downloads.entries.clear();
     }),
+    ("grab", |s| *s = grabbed(48, false)),
+    ("grab-picked", |s| {
+        *s = grabbed(48, false);
+        s.grab.list.pretend_picks(false);
+    }),
+    ("grab-list", |s| {
+        *s = grabbed(48, false);
+        s.grab.list.pretend_picks(true);
+    }),
+    ("grab-start", |s| *s = App { view: View::Grab, ..app() }),
+    ("grab-scanning", |s| *s = grabbed(48, true)),
+    ("grab-dark", |s| *s = dark(grabbed(48, false))),
+    ("grab-many", |s| *s = grabbed(5000, false)),
+    ("grab-none", |s| *s = grabbed(0, false)),
+    ("scrape", |s| *s = scraped(true)),
+    ("scrape-start", |s| *s = App { view: View::Scrape, ..app() }),
+    ("scrape-dark", |s| *s = dark(scraped(false))),
+    ("hunt", |s| *s = hunted(Some(hunt_status()))),
+    ("hunt-start", |s| *s = hunted(None)),
+    ("hunt-dark", |s| *s = dark(hunted(Some(hunt_status())))),
+    ("packs", |s| {
+        *s = hunted(None);
+        hunt::pretend_editor(s);
+    }),
     ("settings", |s| *s = App { view: View::Settings, ..app() }),
 ];
 
@@ -82,6 +106,29 @@ fn dark(mut s: App) -> App {
 fn checked(probe: scrappy_core::media::Probe, listing: bool) -> App {
     let mut s = App { view: View::Download, ..app() };
     download::pretend(&mut s, probe, listing);
+    s
+}
+
+/// The Grab page with a scanned page.
+fn grabbed(finds: u32, scanning: bool) -> App {
+    let mut s = App { view: View::Grab, ..app() };
+    grab::pretend(&mut s, page(finds), scanning);
+    s
+}
+
+fn scraped(done: bool) -> App {
+    let mut s = App { view: View::Scrape, ..app() };
+    scrape::pretend(&mut s, page(48), done);
+    s
+}
+
+fn hunted(status: Option<scrappy_core::hunt::HuntStatus>) -> App {
+    let mut s = App { view: View::Hunt, ..app() };
+    let open = status.is_none();
+    hunt::pretend(&mut s, packs(), status, false);
+    if open {
+        hunt::pretend_open(&mut s);
+    }
     s
 }
 

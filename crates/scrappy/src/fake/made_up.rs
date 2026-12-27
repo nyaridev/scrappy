@@ -1,6 +1,8 @@
 //! Made up: a library, downloads and links that don't exist, for scenes and tests.
 
 // ── Imports ───────────────────────────────
+use scrappy_core::grab::{Find, FindKind, Kept, PageScan};
+use scrappy_core::hunt::{HuntSource, HuntStatus, Pack, Packs, SourceState};
 use scrappy_core::jobs::{JobPhase, JobProgress};
 use scrappy_core::library::{Day, RecentDownload, Stats, Tally};
 use scrappy_core::media::{DownloadEntry, DownloadSource, DownloadState, ListEntry, Probe, Section};
@@ -192,4 +194,67 @@ pub fn profile() -> Probe {
         items: vec!["photo_0001.jpg".into(), "photo_0002.jpg".into(), "clip_0003.mp4".into()],
         ..self::video()
     }
+}
+
+/// A page with `count` finds, sorted as scrappy-core sends them.
+pub fn page(count: u32) -> PageScan {
+    let find = |i: u32| {
+        let (kind, name) = match (i * 10).checked_div(count).unwrap_or(0) {
+            0 | 1 => (FindKind::Video, format!("clip_{:02}.mp4", i + 1)),
+            2 => (FindKind::Audio, format!("track_{:02}.mp3", i + 1)),
+            3 => (FindKind::Stream, format!("live_{:02}.m3u8", i + 1)),
+            9 => (FindKind::Other, format!("manual_{:02}.pdf", i + 1)),
+            _ => (FindKind::Image, format!("photo_{:04}_long_name_from_the_page.jpg", i + 1)),
+        };
+        // Every seventh is under the smallest size, every fifth doesn't say.
+        let size = if i % 7 == 6 { Some(4_000) } else { (i % 5 != 4).then_some(90_000 + u64::from(i) * 71_000) };
+        Find { url: format!("https://example.com/files/{name}"), kind, name, size }
+    };
+    let finds: Vec<Find> = (0..count).map(find).collect();
+    let states = [Kept::Saving, Kept::Saved, Kept::Known, Kept::Big, Kept::Failed { message: "404 Not Found".into() }];
+    let kept = finds.iter().zip(states).map(|(find, state)| (find.url.clone(), state)).collect();
+    let (url, title) = ("https://example.com/lighthouses".into(), Some("Lighthouses of the north".into()));
+    PageScan { url, title, finds, pages: 4, kept }
+}
+
+/// Two packs that come with Scrappy and one of the user's.
+pub fn packs() -> Packs {
+    let pack = |id: &str, name: &str, group: Option<&str>, web, sites: &[&str]| Pack {
+        id: id.into(),
+        name: name.into(),
+        group: group.map(Into::into),
+        web,
+        sites: sites.iter().map(|site| (*site).into()).collect(),
+        off: vec!["pixabay.com".into()],
+        built_in: group.is_some(),
+    };
+    let general = ["unsplash.com", "commons.wikimedia.org", "flickr.com", "pixabay.com"];
+    let packs = vec![
+        pack("general", "General", Some("Basics"), true, &general),
+        pack("photos", "Photos", Some("Basics"), false, &["500px.com", "flickr.com"]),
+        pack("mine", "Harbours", None, false, &["example.com"]),
+    ];
+    Packs { packs, problems: Vec::new() }
+}
+
+/// A hunt halfway: one source of each state.
+pub fn hunt_status() -> HuntStatus {
+    let source = |name: &str, state, [read, found, saved]: [u32; 3], problem: Option<&str>| HuntSource {
+        name: name.into(),
+        state,
+        read,
+        found,
+        saved,
+        limit: 50,
+        problem: problem.map(Into::into),
+    };
+    let sources = vec![
+        source("DuckDuckGo Images", SourceState::Done, [100, 100, 50], None),
+        source("Bing Images", SourceState::Reading, [31, 100, 24], None),
+        source("Yandex Images", SourceState::Failed, [0, 0, 0], Some("The engine asked for a captcha.")),
+        source("unsplash.com", SourceState::Reading, [12, 40, 22], None),
+        source("flickr.com", SourceState::Searching, [0, 0, 0], None),
+        source("Any site", SourceState::Waiting, [0, 0, 0], None),
+    ];
+    HuntStatus { sources, removing: false, removed: None }
 }

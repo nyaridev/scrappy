@@ -9,12 +9,15 @@ mod downloads;
 #[cfg(any(test, debug_assertions))]
 mod fake;
 mod format;
+mod grab;
 mod home;
+mod hunt;
 mod motion;
 mod parts;
 mod pictures;
 mod preferences;
 mod reports;
+mod scrape;
 mod shell;
 mod system;
 mod theme;

@@ -32,7 +32,7 @@
         { "name": "M17 Start with the system, updates from GitHub, installers only", "done": true },
         { "name": "M18 Native shell: window, header, tray, scenes, checks", "done": true },
         { "name": "M19 Home, Download and Downloads natively", "done": true },
-        { "name": "M20 Grab, Scrape and Hunt natively", "done": false },
+        { "name": "M20 Grab, Scrape and Hunt natively", "done": true },
         { "name": "M21 Gallery natively: tiles, folders, duplicates", "done": false },
         { "name": "M22 Viewer and player natively", "done": false },
         { "name": "M23 Settings, first-run setup and the update strip natively", "done": false },

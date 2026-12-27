@@ -2,8 +2,10 @@
 
 pub mod fields;
 pub mod files;
+pub mod finds;
 mod kinds;
 pub mod menu;
+pub mod picked;
 pub mod room;
 mod stop;
 mod thumb;
@@ -14,10 +16,12 @@ pub use stop::stop_button;
 pub use thumb::Thumb;
 
 // ── Imports ───────────────────────────────
-use iro_ui::rune::{El, row};
+use iro_ui::rune::{El, ScrollSpec, col, row};
 use iro_ui::style::Look;
-use iro_ui::{Panel, SectionTitle, Within};
+use iro_ui::{Button, Panel, SectionTitle, Variant, Within, icons};
 
+use crate::app::App;
+use crate::format;
 use crate::theme::{px, words};
 
 // ── Public API ────────────────────────────
@@ -25,6 +29,23 @@ use crate::theme::{px, words};
 pub fn head(look: &impl Within, title: SectionTitle, end: Option<El>) -> El {
     let gap = px(look, "--iro-space-3");
     row().w_full().gap(gap).items_center().justify_between().child(title.build(look)).children(end)
+}
+
+/// The button that downloads what's picked in a list: `Download 12`.
+pub fn download_button(key: &str, picked: usize, starting: bool, off: bool) -> Button {
+    let label = if picked > 0 { format!("Download {}", format::number(picked as u64)) } else { "Download".into() };
+    let button = Button::new(label).key(format!("download-{key}")).icon(&icons::DOWNLOAD).variant(Variant::Primary);
+    button.loading(starting).disabled(off)
+}
+
+/// What's in a dialog, scrolling once the window is too low for all of it.
+// shortcut: iro-ui's Dialog keeps to no height and doesn't scroll its body, as the web's does; drop this once it does.
+pub fn dialog_body(s: &App, inside: El) -> El {
+    /// A dialog's title and buttons, and the room left around it.
+    const AROUND: f32 = 210.0;
+    let height = (s.room.height() - AROUND).max(120.0);
+    // Room for the focus rings of what's at its edges.
+    col().w_full().max_h(height).scroll(ScrollSpec::default()).key("dialog-body").child(inside.w_full().px(3.0).py(3.0))
 }
 
 /// Quiet words beside or under something.
@@ -35,5 +56,5 @@ pub fn note(within: &impl Within, s: impl Into<String>) -> El {
 /// A card with `inside` under each other.
 pub fn card(look: &Look, inside: Vec<El>) -> El {
     let gap = px(look, "--iro-space-4");
-    Panel::new().build(look, |_| iro_ui::rune::col().w_full().gap(gap).children(inside)).w_full()
+    Panel::new().build(look, |_| col().w_full().gap(gap).children(inside)).w_full()
 }

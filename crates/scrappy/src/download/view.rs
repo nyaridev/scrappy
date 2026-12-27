@@ -3,9 +3,9 @@
 // ── Imports ───────────────────────────────
 use std::rc::Rc;
 
-use iro_ui::rune::{El, Key, KeyEvent, TextEdit, Tx, col, row};
+use iro_ui::rune::{El, TextEdit, col, row};
 use iro_ui::style::Look;
-use iro_ui::{Button, Field, SectionTitle, SelectOption, Size, TextField, Variant, icons};
+use iro_ui::{Button, SectionTitle, SelectOption, Size, TextField, Variant, icons};
 use scrappy_core::media::{DownloadEntry, DownloadSource, Probe};
 
 use super::{ALL, BEST, card, check, enter, lists, max_height, picker, preset, quality, start};
@@ -14,7 +14,7 @@ use crate::downloads::queue;
 use crate::format;
 use crate::parts::{self, fields, head, note, stop_button};
 use crate::shell::page::{COLUMN, scrolling};
-use crate::theme::{px, words};
+use crate::theme::px;
 
 // ── Constants ─────────────────────────────
 /// The "First N" choices for a playlist or profile.
@@ -35,28 +35,10 @@ fn link(s: &App, look: &Look) -> El {
         .invalid(d.error.is_some())
         .on_edit(|s: &mut App| &mut s.download.link)
         .on_clear(|s: &mut App| s.download.link = TextEdit::new(""));
-    let field = field.build(look).w_full().on_key_preview(|s: &mut App, key: &KeyEvent, _: &mut Tx| {
-        let act = key.key == Key::Enter;
-        if act {
-            enter(s);
-        }
-        act
-    });
+    let field = fields::on_enter(field.build(look), enter);
     let go = Button::new("Check").key("check-link").loading(checking).disabled(d.typed().is_empty());
     let go = go.variant(if d.probe.is_some() { Variant::Secondary } else { Variant::Primary });
-    let go = go.on_press(|s: &mut App| check(s, s.download.typed())).build(look);
-    let line = row().w_full().gap(px(look, "--iro-space-2")).items_center();
-    let line = line.child(row().grow(1.0).min_w(0.0).child(field)).child(go);
-    let error = d.error.as_ref();
-    let error =
-        error.map(|why| words(look, why, "--iro-text-sm", "--iro-danger").wrap().selectable(true).role("alert"));
-    col().w_full().gap(px(look, "--iro-space-2")).child(line).children(error)
-}
-
-fn labelled(look: &Look, label: &str, hint: Option<&str>, control: impl FnOnce() -> El) -> El {
-    let field = Field::new(label);
-    let field = if let Some(hint) = hint { field.hint(hint) } else { field };
-    row().w(OPTION).child(field.build(look, &["iro-select"], |_, _| control()))
+    fields::with_button(look, field, go.on_press(|s: &mut App| check(s, s.download.typed())), d.error.as_deref())
 }
 
 /// How much, as what and how good.
@@ -68,7 +50,7 @@ fn options(s: &App, look: &Look, probe: &Probe, layer: &mut Vec<El>) -> El {
         let fewer = AMOUNTS.into_iter().filter(|n| more || *n < count);
         options.extend(fewer.map(|n| SelectOption::new(n.to_string(), format!("First {n}"))));
         let several = (s.download.picked().len() > 1).then_some("Of each list");
-        parts.push(labelled(look, "Amount", several, || {
+        parts.push(fields::labelled(look, OPTION, "Amount", several, {
             let pick = fields::select(s, "amount", &options, &s.download.amount, |s, n| s.download.amount = n.into());
             pick.label("Amount").width(OPTION).build(look, layer)
         }));
@@ -84,7 +66,7 @@ fn options(s: &App, look: &Look, probe: &Probe, layer: &mut Vec<El>) -> El {
         });
         let options: Vec<_> = options.collect();
         let now = preset.map_or("", |preset| preset.id.as_str());
-        parts.push(labelled(look, "Preset", None, || {
+        parts.push(fields::labelled(look, OPTION, "Preset", None, {
             let pick = fields::select(s, "preset", &options, now, |s, id| s.download.preset = Some(id.into()));
             pick.label("Preset").width(OPTION).build(look, layer)
         }));
@@ -93,7 +75,7 @@ fn options(s: &App, look: &Look, probe: &Probe, layer: &mut Vec<El>) -> El {
         let mut options = vec![SelectOption::new(BEST, "Best")];
         options.extend(probe.heights.iter().map(|height| SelectOption::new(height.to_string(), format!("{height}p"))));
         let now = quality(s);
-        parts.push(labelled(look, "Quality", None, || {
+        parts.push(fields::labelled(look, OPTION, "Quality", None, {
             let pick =
                 fields::select(s, "quality", &options, &now, |s, height| s.download.quality = Some(height.into()));
             pick.label("Quality").width(OPTION).build(look, layer)

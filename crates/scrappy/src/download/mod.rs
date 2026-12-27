@@ -10,14 +10,14 @@ mod view;
 
 // ── Imports ───────────────────────────────
 use std::collections::HashSet;
-use std::time::Duration;
 
 use iro_ui::rune::{TextEdit, Tx};
 use scrappy_core::jobs::{JobId, JobResult};
 use scrappy_core::media::{self, DownloadRequest, ListEntry, PresetInfo, Probe};
 
 use crate::app::App;
-use crate::{downloads, reports};
+use crate::downloads;
+use crate::reports::{self, Heard};
 
 pub use view::view;
 
@@ -38,9 +38,7 @@ pub struct State {
     /// The check's job, once it has one, and whether it still runs.
     job: Option<JobId>,
     running: bool,
-    /// How much the check had listed when it was read last, and when that was.
-    listed: u64,
-    read_at: f64,
+    heard: Heard,
     error: Option<String>,
     probe: Option<Probe>,
     pub presets: Vec<PresetInfo>,
@@ -79,8 +77,7 @@ impl Default for State {
             round: 0,
             job: None,
             running: false,
-            listed: 0,
-            read_at: 0.0,
+            heard: Heard::default(),
             error: None,
             probe: None,
             presets: media::presets(),
@@ -190,7 +187,7 @@ fn clear(s: &mut App) {
     }
     let d = &mut s.download;
     d.round += 1;
-    (d.probe, d.running, d.error, d.listed) = (None, false, None, 0);
+    (d.probe, d.running, d.error) = (None, false, None);
     (d.size, d.sized, d.picker) = (None, None, None);
 }
 
@@ -239,15 +236,10 @@ fn finish(s: &mut App, round: u32, id: JobId, result: JobResult) {
 
 /// Reads what a running check has listed since.
 fn read(s: &mut App, now: f64, tx: &mut Tx) {
-    let Some((id, listed)) = s.download.job.and_then(|id| Some((id, s.reports.of(id)?.done))) else { return };
-    if !s.download.running || s.download.probe.is_some() && listed == s.download.listed {
+    let Some(id) = s.download.job.filter(|_| s.download.running) else { return };
+    if !s.download.heard.due(&s.reports, id, READ_EVERY, now, tx) {
         return;
     }
-    let left = s.download.read_at + READ_EVERY - now;
-    if left > 0.0 {
-        return tx.wake_after(Duration::from_secs_f64(left));
-    }
-    (s.download.read_at, s.download.listed) = (now, listed);
     let round = s.download.round;
     s.backend.run(
         move |services| services.downloads.probes().listed_link(id),

@@ -24,7 +24,7 @@ pub use notice::Notice;
 use crate::app::{App, Frame, View};
 use crate::parts::menu;
 use crate::theme::{self, color, px, words};
-use crate::{download, downloads, home, motion};
+use crate::{download, downloads, grab, home, hunt, motion, scrape};
 
 // ── Private helpers ───────────────────────
 /// The page that's open.
@@ -32,6 +32,9 @@ fn page(s: &App, look: &Rc<Look>, layer: &mut Vec<El>) -> El {
     match s.view {
         View::Home => home::view(s, look),
         View::Download => download::view(s, look, layer),
+        View::Grab => grab::view(s, look, layer),
+        View::Scrape => scrape::view(s, look, layer),
+        View::Hunt => hunt::view(s, look, layer),
         View::Downloads => downloads::view(s, look),
         other => {
             let name = words(&**look, format!("{other:?}"), "--iro-text-lg", "--iro-fg");

@@ -3,6 +3,7 @@
 
 // ── Imports ───────────────────────────────
 use std::collections::{HashMap, HashSet, VecDeque};
+use std::time::Duration;
 
 use iro_ui::rune::Tx;
 use scrappy_core::jobs::{JobEvent, JobId, JobProgress, JobResult};
@@ -19,18 +20,26 @@ type Then = Box<dyn FnOnce(&mut App, &JobResult, &mut Tx)>;
 
 #[derive(Default)]
 pub struct State {
-    progress: HashMap<JobId, JobProgress>,
+    /// Each running job's last report, and how many it sent.
+    progress: HashMap<JobId, (JobProgress, u32)>,
     ended: VecDeque<(JobId, JobResult)>,
     waiting: HashMap<JobId, Then>,
     /// Asked to stop, and still winding down.
     stopping: HashSet<JobId>,
 }
 
+/// Which report of a job was read last, for whoever reads more about it as it reports.
+#[derive(Default)]
+pub struct Heard {
+    last: Option<(JobId, u32)>,
+    at: f64,
+}
+
 // ── Public API ────────────────────────────
 impl State {
     /// How far a job is; `None` before its first report and after its end.
     pub fn of(&self, id: JobId) -> Option<&JobProgress> {
-        self.progress.get(&id)
+        self.progress.get(&id).map(|(progress, _)| progress)
     }
 
     /// Whether it was asked to stop and hasn't ended.
@@ -41,7 +50,26 @@ impl State {
     /// Made-up progress, for a scene.
     #[cfg(any(test, debug_assertions))]
     pub fn pretend(&mut self, progress: JobProgress) {
-        self.progress.insert(progress.id, progress);
+        self.progress.insert(progress.id, (progress, 1));
+    }
+}
+
+impl Heard {
+    /// Whether the job reported again since the last time this said so, at most every `every` seconds; sooner, it asks
+    /// to be polled when that's up.
+    pub fn due(&mut self, reports: &State, id: JobId, every: f64, now: f64, tx: &mut Tx) -> bool {
+        let Some((_, count)) = reports.progress.get(&id) else { return false };
+        let heard = (id, *count);
+        if self.last == Some(heard) {
+            return false;
+        }
+        let left = self.at + every - now;
+        if left > 0.0 {
+            tx.wake_after(Duration::from_secs_f64(left));
+            return false;
+        }
+        (self.last, self.at) = (Some(heard), now);
+        true
     }
 }
 
@@ -75,7 +103,8 @@ pub fn take(s: &mut App, events: Vec<JobEvent>, tx: &mut Tx) {
         match event {
             JobEvent::Progress(progress) => {
                 downloads::progressed(s, &progress);
-                s.reports.progress.insert(progress.id, progress);
+                let count = s.reports.progress.get(&progress.id).map_or(0, |(_, count)| *count);
+                s.reports.progress.insert(progress.id, (progress, count + 1));
             }
             JobEvent::Finished(finished) => {
                 let (id, result) = (finished.id, finished.result);

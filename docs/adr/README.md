@@ -103,7 +103,7 @@ the base; `tools` → `media` → `grab`/`crawl`/`hunt` build on them; `vault` a
 | M17 | Start with the system, updates from GitHub, installers only | done |
 | M18 | Native shell: window, header, tray, scenes, checks | done |
 | M19 | Home, Download and Downloads natively | done |
-| M20 | Grab, Scrape and Hunt natively | planned |
+| M20 | Grab, Scrape and Hunt natively | done |
 | M21 | Gallery natively: tiles, folders, duplicates | planned |
 | M22 | Viewer and player natively | planned |
 | M23 | Settings, first-run setup and the update strip natively | planned |
