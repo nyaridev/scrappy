@@ -77,6 +77,7 @@ the base; `tools` → `media` → `grab`/`crawl`/`hunt` build on them; `vault` a
 | [0041](0041-start-with-windows-in-the-installer.md) | Start with Windows in the installer, checked | Accepted |
 | [0042](0042-extension-reads-the-page-first.md) | The extension reads the page first: the video card, sharing a sign-in, size filters, embeds, videos by site | Accepted |
 | [0043](0043-mp4-and-mp3-buttons-on-youtube.md) | MP4 and MP3 buttons on YouTube; a send can name a preset | Accepted |
+| [0044](0044-native-window-on-rune.md) | A native window in Rust, on Rune and iro-ui | Accepted |
 
 ## Milestones
 
@@ -100,6 +101,15 @@ the base; `tools` → `media` → `grab`/`crawl`/`hunt` build on them; `vault` a
 | M15 | Change the library folder in Settings (another library, or move this one) | done |
 | M16 | Extension: in-page Download buttons, the popup's look, its icon | done |
 | M17 | Start with the system, updates from GitHub, installers only | done |
+| M18 | Native shell: window, header, tray, scenes, checks | planned |
+| M19 | Home, Download and Downloads natively | planned |
+| M20 | Grab, Scrape and Hunt natively | planned |
+| M21 | Gallery natively: tiles, folders, duplicates | planned |
+| M22 | Viewer and player natively | planned |
+| M23 | Settings, first-run setup and the update strip natively | planned |
+| M24 | Installers and updates, from 1.0.3 on | planned |
+| M25 | Tauri and React out: docs, rules, CI | planned |
+| M26 | Measured improvement pass | planned |
 
 ### M15: Change the library folder in Settings
 

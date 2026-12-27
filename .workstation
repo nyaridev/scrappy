@@ -3,8 +3,43 @@
   "kind": "app",
   "stack": ["Tauri", "Rust", "React", "iro-ui", "WXT"],
   "owner": "nyaridev",
-  "status": "prototyping",
+  "status": "released",
   "description": "Downloads videos and media from any site, grabs page streams, crawls and scrapes images, and keeps a gallery.",
   "tags": ["public", "desktop", "rust", "media", "scraping"],
-  "notes": "Includes a Chrome/Brave/Firefox extension in extension/. Replaces the old Python video-downloader in the old projects folder."
+  "notes": "Includes a Chrome/Brave/Firefox extension in extension/. Replaces the old Python video-downloader in the old projects folder.",
+  "tracks": [
+    {
+      "name": "App",
+      "description": "Downloads, Grab, Scrape, Hunt and the Gallery, then the move to a native window.",
+      "milestones": [
+        { "name": "M0 Scaffold", "done": true },
+        { "name": "M1 Library and first-run setup", "done": true },
+        { "name": "M2 Tool manager (yt-dlp, Deno, gallery-dl, ffmpeg)", "done": true },
+        { "name": "M3 Download view: YouTube formats, presets, queue", "done": true },
+        { "name": "M4 Home: stats and recent downloads", "done": true },
+        { "name": "M5 Extension popup and host bridge", "done": true },
+        { "name": "M6 Cookie vault", "done": true },
+        { "name": "M7 Social and bulk downloads (X, Instagram, Facebook)", "done": true },
+        { "name": "M8 Grab view", "done": true },
+        { "name": "M9 Gallery", "done": true },
+        { "name": "M10 Duplicate removal", "done": true },
+        { "name": "M11 Image crawl with limits", "done": true },
+        { "name": "M12 Site mirror", "done": true },
+        { "name": "M13 Hunt: web search, content images, source packs", "done": true },
+        { "name": "M14 Windows, macOS and Linux builds in CI, installers", "done": true },
+        { "name": "M15 Change the library folder in Settings (another library, or move this one)", "done": true },
+        { "name": "M16 Extension: in-page Download buttons, the popup's look, its icon", "done": true },
+        { "name": "M17 Start with the system, updates from GitHub, installers only", "done": true },
+        { "name": "M18 Native shell: window, header, tray, scenes, checks", "done": false },
+        { "name": "M19 Home, Download and Downloads natively", "done": false },
+        { "name": "M20 Grab, Scrape and Hunt natively", "done": false },
+        { "name": "M21 Gallery natively: tiles, folders, duplicates", "done": false },
+        { "name": "M22 Viewer and player natively", "done": false },
+        { "name": "M23 Settings, first-run setup and the update strip natively", "done": false },
+        { "name": "M24 Installers and updates, from 1.0.3 on", "done": false },
+        { "name": "M25 Tauri and React out: docs, rules, CI", "done": false },
+        { "name": "M26 Measured improvement pass", "done": false }
+      ]
+    }
+  ]
 }
