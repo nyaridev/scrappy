@@ -13,6 +13,19 @@ use crate::system::start;
 // ── Private helpers ───────────────────────
 /// Runs `save` after the saves before it. The window already shows the change.
 fn save(s: &mut App, save: impl FnOnce(&Services) -> Result<Settings, String> + Send + 'static) {
+    save_then(s, save, |s, refused, tx| {
+        if let Some(error) = refused {
+            s.fail("Couldn't save the settings", error, tx);
+        }
+    });
+}
+
+/// The same, with what to do once it's saved, or refused for the reason given.
+fn save_then(
+    s: &mut App,
+    save: impl FnOnce(&Services) -> Result<Settings, String> + Send + 'static,
+    then: impl FnOnce(&mut App, Option<String>, &mut Tx) + Send + 'static,
+) {
     let asked = s.backend.save(
         |services| (save(services), services.settings.get()),
         |s, (saved, kept), tx| {
@@ -20,12 +33,16 @@ fn save(s: &mut App, save: impl FnOnce(&Services) -> Result<Settings, String> + 
             if s.saving == 0 {
                 s.settings = kept;
             }
-            if let Err(error) = saved {
-                s.fail("Couldn't save the settings", error, tx);
-            }
+            then(s, saved.err(), tx);
         },
     );
     s.saving += u32::from(asked);
+}
+
+fn keep(services: &Services, preferences: Preferences) -> Result<Settings, String> {
+    let saved = services.settings.set_preferences(preferences)?;
+    scrappy_core::app::apply(&saved);
+    Ok(saved)
 }
 
 // ── Public API ────────────────────────────
@@ -87,8 +104,17 @@ pub fn set_preferences(s: &mut App, change: impl FnOnce(&mut Preferences)) {
         if let Some(on) = entry {
             start::sync(on)?;
         }
-        let saved = services.settings.set_preferences(preferences)?;
-        scrappy_core::app::apply(&saved);
-        Ok(saved)
+        keep(services, preferences)
     });
+}
+
+/// Changes what can be refused, a typed text: it shows once it's saved, and `done` hears why it wasn't.
+pub fn try_preferences(
+    s: &mut App,
+    change: impl FnOnce(&mut Preferences),
+    done: impl FnOnce(&mut App, Option<String>) + Send + 'static,
+) {
+    let mut preferences = s.settings.preferences.clone();
+    change(&mut preferences);
+    save_then(s, |services| keep(services, preferences), |s, refused, _| done(s, refused));
 }

@@ -157,7 +157,7 @@ pub fn view(s: &App, look: &Rc<Look>, layer: &mut Vec<El>) -> El {
     let problems = s.hunt.packs.as_ref().map_or(&[][..], |packs| &packs.problems);
     if !problems.is_empty() {
         let line = format!("Some packs couldn't be read: {}", problems.join(" "));
-        all.push(Notice::new(BannerTone::Warning, line).build(look).mx(0.0).mb(0.0));
+        all.push(Notice::new(BannerTone::Warning, line).build(look));
     }
     let mut inside = vec![top(s, look, layer)];
     if let Some(setup) = setup(s) {

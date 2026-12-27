@@ -3,6 +3,7 @@
 pub mod fields;
 pub mod files;
 pub mod finds;
+pub mod folder;
 mod kinds;
 pub mod menu;
 pub mod picked;
@@ -10,6 +11,7 @@ pub mod room;
 mod stop;
 mod thumb;
 pub mod tile;
+pub mod typed;
 
 pub use kinds::kind;
 pub use stop::stop_button;

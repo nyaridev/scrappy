@@ -237,9 +237,10 @@ pub fn view(s: &App, look: &Look, layer: &mut Vec<El>) {
     let Some(editor) = &s.hunt.editor else { return };
     // What its lists open is over the dialog.
     let mut over = Vec::new();
-    let error = editor.error.as_ref().map(|why| {
-        Notice::new(BannerTone::Danger, format!("Couldn't save the pack: {why}")).build(look).mx(0.0).mb(0.0)
-    });
+    let error = editor
+        .error
+        .as_ref()
+        .map(|why| Notice::new(BannerTone::Danger, format!("Couldn't save the pack: {why}")).build(look));
     let own = editor.pack.is_some() && !editor.built_in();
     Dialog::new("packs", true)
         .title(if editor.pack.is_some() { "Edit pack" } else { "New pack" })

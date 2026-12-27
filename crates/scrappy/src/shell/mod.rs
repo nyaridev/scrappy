@@ -15,7 +15,6 @@ use std::time::Duration;
 use iro_ui::rune::{Cx, El, ScrollSpec, col, el};
 use iro_ui::style::Look;
 use iro_ui::{Backdrop, Spinner, Toaster};
-use scrappy_core::library::LibraryStatus;
 
 pub use confirm::Confirm;
 pub use header::{HEIGHT, TRAFFIC_LIGHTS};
@@ -23,8 +22,8 @@ pub use notice::Notice;
 
 use crate::app::{App, Frame, View};
 use crate::parts::menu;
-use crate::theme::{self, color, px, words};
-use crate::{download, downloads, gallery, grab, home, hunt, motion, scrape, viewer};
+use crate::theme::{self, color, px};
+use crate::{download, downloads, gallery, grab, home, hunt, motion, scrape, settings, setup, update, viewer};
 
 // ── Private helpers ───────────────────────
 /// The page that's open.
@@ -37,10 +36,7 @@ fn page(s: &App, look: &Rc<Look>, layer: &mut Vec<El>) -> El {
         View::Hunt => hunt::view(s, look, layer),
         View::Gallery => gallery::view(s, look, layer),
         View::Downloads => downloads::view(s, look),
-        other => {
-            let name = words(&**look, format!("{other:?}"), "--iro-text-lg", "--iro-fg");
-            page::scrolling(s, look, other, page::COLUMN, vec![name])
-        }
+        View::Settings => settings::view(s, look, layer),
     }
 }
 
@@ -84,10 +80,14 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
     window = match &s.library {
         _ if over => window.children(full),
         None => window.child(center(&look, Spinner::new().build(&*look)).key("loading")),
-        Some(LibraryStatus::Ready { .. }) => {
-            window.child(motion::page(&look, format!("view-{:?}", s.view), page(s, &look, &mut layer)))
-        }
-        Some(_) => window.child(center(&look, words(&*look, "Setup", "--iro-text-lg", "--iro-fg")).key("setup")),
+        Some(_) => match setup::view(s, &look) {
+            Some(step) => window.child(step),
+            None => window.child(motion::fold(&look, "update", update::strip(s, &look))).child(motion::page(
+                &look,
+                format!("view-{:?}", s.view),
+                page(s, &look, &mut layer),
+            )),
+        },
     };
 
     window = window.children(menu::view(s, &look, &mut layer)).children(text_menu::view(s, &look, &mut layer));

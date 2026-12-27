@@ -20,9 +20,13 @@ mod pictures;
 mod preferences;
 mod reports;
 mod scrape;
+mod settings;
+mod setup;
 mod shell;
 mod system;
 mod theme;
+mod tools;
+mod update;
 mod viewer;
 
 use iro_ui::rune::{self, AppSpec, Titlebar};

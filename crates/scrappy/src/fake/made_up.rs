@@ -1,12 +1,14 @@
 //! Made up: a library, downloads and links that don't exist, for scenes and tests.
 
 // ── Imports ───────────────────────────────
+use scrappy_core::app::{UpdateStatus, UpdateStep};
 use scrappy_core::dedupe::Picture;
 use scrappy_core::grab::{Find, FindKind, Kept, PageScan};
 use scrappy_core::hunt::{HuntSource, HuntStatus, Pack, Packs, SourceState};
 use scrappy_core::jobs::{JobPhase, JobProgress};
-use scrappy_core::library::{Day, GalleryFolder, GalleryItem, MediaView, RecentDownload, Stats, Tally};
+use scrappy_core::library::{Day, FolderCheck, GalleryFolder, GalleryItem, MediaView, RecentDownload, Stats, Tally};
 use scrappy_core::media::{DownloadEntry, DownloadSource, DownloadState, ListEntry, Probe, Section};
+use scrappy_core::tools::{Tool, ToolSource, ToolStatus};
 
 use crate::format;
 
@@ -312,4 +314,36 @@ pub fn duplicates() -> Vec<Vec<Picture>> {
         hash: 0,
     };
     [2, 6, 3].into_iter().enumerate().map(|(group, copies)| (0..copies).map(|i| copy(group, i)).collect()).collect()
+}
+
+/// The four tools: two missing and one old, or all there with one from the system.
+pub fn some_tools(needed: bool) -> Vec<ToolStatus> {
+    let tool = |tool, source, version: Option<&str>, pinned: &str, outdated| ToolStatus {
+        tool,
+        source,
+        version: version.map(Into::into),
+        pinned_version: pinned.into(),
+        outdated,
+        downloadable: true,
+        job: None,
+    };
+    let (yt_dlp, deno) = if needed { (ToolSource::Missing, None) } else { (ToolSource::Scrappy, Some("2.5.4")) };
+    vec![
+        tool(Tool::YtDlp, yt_dlp, (!needed).then_some("2026.05.01"), "2026.05.01", false),
+        tool(Tool::Deno, yt_dlp, deno, "2.5.4", false),
+        tool(Tool::GalleryDl, ToolSource::Scrappy, Some("1.30.1"), "1.31.0", needed),
+        tool(Tool::Ffmpeg, ToolSource::System, Some("8.0"), "8.0", false),
+    ]
+}
+
+/// A folder that's there, empty or with files in it.
+pub fn folder_check(empty: bool) -> FolderCheck {
+    FolderCheck { path: "C:/path/to/media".into(), exists: true, writable: true, empty, library: false }
+}
+
+/// Version 9.9.9 is out.
+pub fn update_status(step: Option<UpdateStep>) -> UpdateStatus {
+    let progress = step.map(|_| 0.42);
+    let checked_at = Some(format::now() - 3600);
+    UpdateStatus { latest: Some("9.9.9".into()), step, progress, checked_at, ..UpdateStatus::new(true) }
 }

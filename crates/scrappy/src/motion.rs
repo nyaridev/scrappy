@@ -3,30 +3,16 @@
 
 // ── Imports ───────────────────────────────
 use iro_ui::paint::{anim, transition};
-use iro_ui::rune::{Anim, El, Spring, Transition, col};
+use iro_ui::rune::{Anim, El, Transition, col};
 use iro_ui::style::Look;
 
 use crate::theme::part;
-
-// ── Private helpers ───────────────────────
-fn seconds(look: &Look, token: &str) -> f32 {
-    let timing = format!("opacity var({token}) var(--iro-ease)");
-    transition(&part(look, "div", &[("transition", &timing)]).rest, "opacity").map_or(0.0, |(seconds, _)| seconds)
-}
 
 // ── Public API ────────────────────────────
 /// The look's own curve, as long as `token` says (`--iro-dur`).
 pub fn curve(look: &Look, token: &str) -> Anim {
     let timing = format!("opacity var({token}) var(--iro-ease)");
     anim(transition(&part(look, "div", &[("transition", &timing)]).rest, "opacity"))
-}
-
-/// A spring that takes as long, for what only takes a spring.
-pub fn spring(look: &Look, token: &str) -> Spring {
-    match seconds(look, token) {
-        0.0 => Spring::NONE,
-        seconds => Spring::new(seconds, 0.0),
-    }
 }
 
 /// `inside` unfolding to its height while it fades in, and folding away once it's gone. Draw it with nothing inside too:

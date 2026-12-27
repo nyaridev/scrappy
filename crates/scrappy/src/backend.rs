@@ -15,7 +15,7 @@ use scrappy_core::dedupe::Duplicates;
 use scrappy_core::grab::{Inbox, Scans};
 use scrappy_core::hunt::Hunts;
 use scrappy_core::jobs::{JobEvent, Jobs, Reporter};
-use scrappy_core::library::Disk;
+use scrappy_core::library::{Disk, OnChange};
 use scrappy_core::media::{Downloads, Thumbnails};
 use scrappy_core::settings::Store;
 use scrappy_core::tools::Toolbox;
@@ -50,6 +50,8 @@ pub struct Services {
     pub hunts: Hunts,
     pub disk: Disk,
     pub thumbnails: Thumbnails,
+    /// Tells the window that the library changed.
+    pub library_changed: OnChange,
 }
 
 /// Made on a background thread as the app starts; whoever needs it sooner waits there.
@@ -109,9 +111,11 @@ fn services(window: &AppHandle<App>, folders: Folders, settings: Store) -> Servi
     let jobs = Jobs::new(reporter(window.clone()));
     jobs.continue_after(downloads.last_id());
     let (handed, changed) = (window.clone(), window.clone());
+    let library_changed: OnChange = Arc::new(move || changed.update(app::library_changed));
     Services {
         inbox: Inbox::new(Arc::new(move || handed.update(app::handed))),
-        disk: Disk::new(Arc::new(move || changed.update(app::library_changed))),
+        disk: Disk::new(library_changed.clone()),
+        library_changed,
         thumbnails: Thumbnails::new(toolbox.clone()),
         duplicates: Duplicates::default(),
         scans: Scans::default(),

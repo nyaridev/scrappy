@@ -1,4 +1,4 @@
-//! Notice: a slim rounded strip under the header, lined up with the content, everything centered and its tone on its icon.
+//! Notice: a slim rounded strip as wide as what it's in, everything centered and its tone on its icon.
 //! Updates are accent, warnings warning, errors danger, a done notice success.
 
 // ── Imports ───────────────────────────────
@@ -9,7 +9,7 @@ use iro_ui::rune::{El, Icon, icon, row, text};
 use iro_ui::style::Look;
 use iro_ui::{BannerTone, Button, Computed, Node, icons};
 
-use crate::theme::{px, styled};
+use crate::theme::styled;
 
 // ── Types ─────────────────────────────────
 type Body<'a> = Box<dyn FnOnce(&Rc<Computed>) -> El + 'a>;
@@ -82,10 +82,6 @@ impl<'a> Notice<'a> {
             let buttons = self.actions.into_iter().enumerate().map(|(i, b)| b.nth(i, count).build(&slot.rest));
             inner = inner.child(decorate(row(), &slot).children(buttons));
         }
-        decorate(row(), &l)
-            .mx(px(look, "--iro-space-4"))
-            .mb(px(look, "--iro-space-2"))
-            .role(if self.tone == BannerTone::Danger { "alert" } else { "status" })
-            .child(inner)
+        decorate(row(), &l).w_full().role(if self.tone == BannerTone::Danger { "alert" } else { "status" }).child(inner)
     }
 }

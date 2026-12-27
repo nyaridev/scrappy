@@ -69,13 +69,6 @@ pub fn face(within: &impl Within, style: &[(&'static str, &str)]) -> TextStyle {
     font(&part(within, "span", style).rest)
 }
 
-/// `surface` without iro-ui's color for when the pointer is over it, for one that looks the same then: Rune changes that
-/// color at once with the theme, while everything around it fades.
-pub fn unhovered(mut surface: El) -> El {
-    surface.vis.cold_mut().hover_fill = None;
-    surface
-}
-
 /// Text in a `--iro-text-*` size and a color token.
 pub fn words(within: &impl Within, s: impl Into<String>, size: &str, tone: &str) -> El {
     let size = format!("var({size})");

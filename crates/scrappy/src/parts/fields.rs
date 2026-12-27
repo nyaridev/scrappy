@@ -88,7 +88,7 @@ pub fn number<'a>(
 pub fn labelled(within: &impl Within, width: f32, label: &str, hint: Option<&str>, control: El) -> El {
     let field = Field::new(label);
     let field = if let Some(hint) = hint { field.hint(hint) } else { field };
-    row().w(width).child(field.build(within, &["iro-select"], |_, _| control.w_full()))
+    row().w(width).child(field.build(within, &["iro-select"], |_, _| control.w_full()).w_full())
 }
 
 /// `field`, a built text field, with `act` on Enter.

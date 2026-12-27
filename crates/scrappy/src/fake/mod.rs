@@ -3,16 +3,21 @@
 mod made_up;
 
 // ── Imports ───────────────────────────────
+use scrappy_core::app::UpdateStep;
+use scrappy_core::jobs::{JobPhase, JobProgress};
 use scrappy_core::library::{LibraryStatus, MediaView};
 use scrappy_core::settings::{Settings, Theme};
+use scrappy_core::tools::Tool;
 
 use crate::app::{App, Frame, Scene, View};
 use crate::backend::Backend;
+use crate::parts::folder;
 use crate::shell::curtain;
-use crate::{download, grab, hunt, scrape};
+use crate::{download, grab, hunt, scrape, tools};
 
 pub use made_up::{
-    channel, downloads, duplicates, gallery, hunt_status, many_downloads, packs, page, playlist, profile, video,
+    channel, downloads, duplicates, folder_check, gallery, hunt_status, many_downloads, packs, page, playlist, profile,
+    some_tools, update_status, video,
 };
 
 // ── Constants ─────────────────────────────
@@ -126,12 +131,96 @@ pub const SCENES: &[Scene] = &[
         *s = dark(library(40));
         crate::duplicates::pretend(s, duplicates());
     }),
-    ("settings", |s| *s = App { view: View::Settings, ..app() }),
+    ("settings", |s| *s = settings("Library")),
+    ("settings-downloads", |s| {
+        *s = settings("Downloads");
+        s.settings.preferences.media.subtitles = true;
+    }),
+    ("settings-tools", |s| *s = settings("Tools")),
+    ("settings-browser", |s| *s = settings("Browser")),
+    ("settings-views", |s| *s = settings("Views")),
+    ("settings-app", |s| *s = settings("App")),
+    ("settings-dark", |s| *s = dark(settings("App"))),
+    ("library-move", |s| {
+        *s = settings("Library");
+        s.folder = folder::State::pretend("C:/path/to/new", Ok(folder_check(true)));
+        crate::settings::pretend_move(s, true);
+        s.reports.pretend(JobProgress {
+            id: 1,
+            phase: JobPhase::Download,
+            done: 3_400_000_000,
+            total: Some(9_100_000_000),
+            speed: None,
+            eta: None,
+            message: None,
+        });
+    }),
+    ("library-switch", |s| {
+        *s = settings("Library");
+        s.folder = folder::State::pretend("C:/path/to/media", Ok(folder_check(false)));
+        crate::settings::pretend_move(s, false);
+    }),
+    ("setup", |s| {
+        *s = app();
+        s.library = Some(LibraryStatus::NotSet);
+    }),
+    ("setup-missing", |s| {
+        *s = app();
+        s.library = Some(LibraryStatus::Missing { root: "D:/Scrappy".into() });
+    }),
+    ("setup-filled-dark", |s| {
+        *s = dark(app());
+        s.library = Some(LibraryStatus::NotSet);
+        s.folder = folder::State::pretend("C:/path/to/media", Ok(folder_check(false)));
+    }),
+    ("setup-tools", |s| {
+        *s = app();
+        tools::pretend(s, some_tools(true), Vec::new());
+    }),
+    ("setup-tools-running", |s| {
+        *s = app();
+        let mut rows = some_tools(true);
+        rows[0].job = Some(1);
+        rows[3].job = Some(2);
+        tools::pretend(s, rows, Vec::new());
+        s.reports.pretend(JobProgress {
+            id: 1,
+            phase: JobPhase::Download,
+            done: 7_000_000,
+            total: Some(18_000_000),
+            speed: None,
+            eta: None,
+            message: None,
+        });
+    }),
+    ("setup-tools-failed", |s| {
+        *s = app();
+        let failed = (Tool::Deno, "Couldn't reach github.com.".into());
+        tools::pretend(s, some_tools(true), vec![failed]);
+    }),
+    ("update", |s| {
+        *s = app();
+        s.update.status = update_status(None);
+    }),
+    ("update-running", |s| {
+        *s = dark(app());
+        s.update.status = update_status(Some(UpdateStep::Downloading));
+    }),
 ];
 
 // ── Private helpers ───────────────────────
 fn dark(mut s: App) -> App {
     s.settings.look.theme = Theme::Dark;
+    s
+}
+
+/// Settings on one of its tabs.
+fn settings(tab: &str) -> App {
+    let mut s = app();
+    s.update.status = update_status(None);
+    s.update.status.latest = None;
+    tools::pretend(&mut s, some_tools(false), Vec::new());
+    crate::settings::pretend(&mut s, tab);
     s
 }
 

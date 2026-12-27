@@ -12,12 +12,13 @@ use scrappy_core::settings::{Settings, Theme};
 
 use crate::backend::Backend;
 use crate::parts::room::Room;
-use crate::parts::{fields, menu};
+use crate::parts::{fields, folder, menu, typed};
 use crate::pictures::Pictures;
 use crate::shell::{curtain, page, text_menu};
 use crate::system::{edge, start};
 use crate::{
-    config, download, downloads, duplicates, gallery, grab, home, hunt, pictures, preferences, reports, scrape, viewer,
+    config, download, downloads, duplicates, gallery, grab, home, hunt, pictures, preferences, reports, scrape,
+    settings, setup, tools, update, viewer,
 };
 
 // ── Types ─────────────────────────────────
@@ -82,6 +83,13 @@ pub struct App {
     /// The Gallery file shown large.
     pub viewer: Option<viewer::State>,
     pub fields: fields::State,
+    pub typed: typed::State,
+    /// The library folder being typed, on the first-run screen or in Settings.
+    pub folder: folder::State,
+    pub tools: tools::State,
+    pub setup: setup::State,
+    pub preferences: settings::State,
+    pub update: update::State,
     /// The right-click menu of a tile or a row.
     pub menu: Option<menu::State>,
     /// Where each page is scrolled to, so coming back finds it as it was.
@@ -129,6 +137,12 @@ impl App {
             duplicates: None,
             viewer: None,
             fields: fields::State::default(),
+            typed: typed::State::default(),
+            folder: folder::State::default(),
+            tools: tools::State::default(),
+            setup: setup::State::default(),
+            preferences: settings::State::default(),
+            update: update::State::default(),
             menu: None,
             scrolled: page::Scrolled::default(),
             arrived: false,
@@ -151,6 +165,7 @@ impl App {
             |s, status, _| s.library = Some(status),
         );
         downloads::load(self);
+        tools::read(self);
         self.backend.run(
             |services| start::restore(&services.settings),
             |s, changed, _| {
@@ -161,9 +176,9 @@ impl App {
         );
     }
 
-    /// The library is there, so the pages can show.
+    /// The library is there and the tools' step is over, so the pages can show.
     pub fn ready(&self) -> bool {
-        matches!(self.library, Some(LibraryStatus::Ready { .. }))
+        matches!(self.library, Some(LibraryStatus::Ready { .. })) && !setup::tools_due(self)
     }
 
     /// Says for a moment that something was done.
@@ -183,6 +198,9 @@ pub fn show(s: &mut App, view: View) {
     s.view = view;
     if view == View::Hunt {
         hunt::opened(s);
+    }
+    if view == View::Settings {
+        settings::opened(s);
     }
 }
 
@@ -218,6 +236,13 @@ pub fn handed(s: &mut App, tx: &mut Tx) {
     );
 }
 
+/// The library is somewhere else from now on.
+pub fn library_is(s: &mut App, status: LibraryStatus, tx: &mut Tx) {
+    s.library = Some(status);
+    s.gallery = gallery::State::default();
+    library_changed(s, tx);
+}
+
 /// Something in the library folder changed.
 pub fn library_changed(s: &mut App, _: &mut Tx) {
     s.pictures.try_again();
@@ -244,6 +269,9 @@ pub fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
     let toasts = s.toasts.poll(now, tx);
     let snapped = std::mem::replace(&mut s.snapped, edge::snapped()) != s.snapped;
     let curtain = curtain::poll(s, now, tx);
+    folder::poll(s, now, tx);
+    settings::poll(s);
+    setup::poll(s);
     downloads::poll(s, now, tx);
     home::poll(s, now, tx);
     download::poll(s, now, tx);
