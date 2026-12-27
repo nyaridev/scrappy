@@ -59,8 +59,8 @@ fn a_right_click_on_the_header_opens_the_apps_own_menu() {
 }
 
 #[test]
-fn a_resize_draws_the_view_again_only_as_the_header_changes() {
-    let mut rt = window(fake::app());
+fn a_resize_draws_the_view_again_only_as_its_parts_change_places() {
+    let mut rt = window(App { view: View::Downloads, ..fake::app() });
     let resize = |rt: &mut Runtime<App>, width: f32| {
         let before = rt.stats.rebuilds;
         rt.set_viewport((width, 700.0), 1.0);
@@ -75,6 +75,5 @@ fn a_resize_draws_the_view_again_only_as_the_header_changes() {
     assert_eq!(resize(&mut rt, 1100.0), 0);
     assert_eq!(resize(&mut rt, 1010.0), 0);
     resize(&mut rt, 980.0);
-    assert!(rt.state.narrow.get());
     assert_eq!(resize(&mut rt, 900.0), 0);
 }

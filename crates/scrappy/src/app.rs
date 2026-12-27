@@ -11,9 +11,12 @@ use scrappy_core::library::{self, LibraryStatus};
 use scrappy_core::settings::{Settings, Theme};
 
 use crate::backend::Backend;
+use crate::parts::room::Room;
+use crate::parts::{fields, menu};
+use crate::pictures::Pictures;
 use crate::shell::{curtain, page, text_menu};
 use crate::system::{edge, start};
-use crate::{config, downloads, preferences, reports};
+use crate::{config, download, downloads, home, pictures, preferences, reports};
 
 // ── Types ─────────────────────────────────
 /// How the window is framed: `Custom` draws its own title bar, `Overlay` has macOS's buttons over the header,
@@ -65,14 +68,21 @@ pub struct App {
     pub library: Option<LibraryStatus>,
     pub reports: reports::State,
     pub downloads: downloads::State,
+    pub pictures: Pictures,
+    pub home: home::State,
+    pub download: download::State,
+    pub fields: fields::State,
+    /// The right-click menu of a tile or a row.
+    pub menu: Option<menu::State>,
     /// Where each page is scrolled to, so coming back finds it as it was.
     pub scrolled: page::Scrolled,
     /// The page just changed; it's scrolled at the next poll.
     pub arrived: bool,
     /// Whether the view runs at each step of a resize (`shell::view`).
     pub follows_size: Cell<bool>,
-    /// The window is too narrow for the header's icons.
-    pub narrow: Rc<Cell<bool>>,
+    pub room: Rc<Room>,
+    /// The user's clock goes to 24.
+    pub clock_24: Cell<bool>,
     /// The theme the system's own parts of the window have; `None` before the first poll.
     pub painted: Option<Theme>,
     pub toasts: Toasts,
@@ -90,6 +100,7 @@ pub struct App {
 impl App {
     pub fn new(backend: Backend, settings: Settings, frame: Frame) -> App {
         App {
+            pictures: Pictures::new(backend.clone()),
             backend,
             settings,
             saving: 0,
@@ -99,10 +110,15 @@ impl App {
             library: None,
             reports: reports::State::default(),
             downloads: downloads::State::default(),
+            home: home::State::default(),
+            download: download::State::default(),
+            fields: fields::State::default(),
+            menu: None,
             scrolled: page::Scrolled::default(),
             arrived: false,
             follows_size: Cell::new(true),
-            narrow: Rc::default(),
+            room: Rc::default(),
+            clock_24: Cell::new(true),
             painted: None,
             toasts: Toasts::default(),
             window_menu: None,
@@ -176,7 +192,10 @@ pub fn handed(s: &mut App, tx: &mut Tx) {
 }
 
 /// Something in the library folder changed.
-pub fn library_changed(_: &mut App, _: &mut Tx) {}
+pub fn library_changed(s: &mut App, _: &mut Tx) {
+    s.pictures.try_again();
+    home::changed(s);
+}
 
 /// The window closed, however it was: without "Close to tray" that ends the app.
 pub fn closed(s: &mut App, tx: &mut Tx) {
@@ -191,10 +210,14 @@ pub fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
     preferences::poll(s, tx);
     let acted = s.window_act.take().map(|act| act(s, tx)).is_some();
     text_menu::poll(s, tx);
+    menu::poll(s, tx);
     page::poll(s, tx);
     let toasts = s.toasts.poll(now, tx);
     let snapped = std::mem::replace(&mut s.snapped, edge::snapped()) != s.snapped;
     let curtain = curtain::poll(s, now, tx);
     downloads::poll(s, now, tx);
-    toasts | snapped | curtain | acted
+    home::poll(s, now, tx);
+    download::poll(s, now, tx);
+    let pictures = pictures::poll(s, now, tx);
+    pictures | toasts | snapped | curtain | acted
 }

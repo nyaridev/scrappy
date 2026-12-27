@@ -12,7 +12,6 @@ rust-version.workspace = true
 installed = []
 
 [dependencies]
-image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif", "bmp", "tiff"] }
 iro-ui.workspace = true
 rune.workspace = true
 scrappy-core.workspace = true

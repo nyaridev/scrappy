@@ -1,0 +1,204 @@
+//! Pictures: the small pictures of the window: library files, a list's videos, finds and downloads. A page asks for one
+//! as it draws it; the last asked for loads first, so what's on screen comes before what was scrolled past. The ones
+//! used last are kept.
+
+// ── Imports ───────────────────────────────
+use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
+use std::hash::{DefaultHasher, Hash, Hasher};
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::Duration;
+
+use iro_ui::rune::{Image, ImageCache, ImageLimits, Tx};
+use scrappy_core::grab::{self, FindKind};
+use scrappy_core::media::picture_bytes;
+
+use crate::app::App;
+use crate::backend::{Backend, Services};
+
+// ── Constants ─────────────────────────────
+/// How many load at once.
+const AT_ONCE: usize = 8;
+/// How many wait: those before were scrolled past, and are asked for again when they come back.
+const WAITING: usize = 200;
+/// How many are kept, and how many go at once when it's more.
+const KEPT: usize = 600;
+const DROPPED: usize = 100;
+/// Pictures that arrive this close together, in seconds, show together, so a full page draws a few times, not a hundred.
+const TOGETHER: f64 = 0.03;
+
+// ── Types ─────────────────────────────────
+/// Where a picture comes from.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum Source {
+    /// A library file, by its path in the library.
+    File(String),
+    /// A listed video, by its link.
+    Entry(String),
+    Find(String, FindKind),
+    /// One that came along as a `data:` URL.
+    Data(Arc<str>),
+}
+
+/// A picture as it is now.
+#[derive(Clone)]
+pub enum Picture {
+    Loading,
+    /// There's none, or it can't be shown.
+    None,
+    Ready(Image),
+}
+
+struct Slot {
+    picture: Picture,
+    /// When it was asked for last, counted in askings.
+    used: u64,
+}
+
+/// What a source came to: a file to read, or its bytes.
+enum Found {
+    File(PathBuf),
+    Bytes(Vec<u8>),
+}
+
+pub struct Pictures {
+    backend: Backend,
+    images: Arc<ImageCache>,
+    slots: RefCell<HashMap<Source, Slot>>,
+    waiting: RefCell<Vec<Source>>,
+    loading: Cell<usize>,
+    asked: Cell<u64>,
+    /// When the first that isn't shown yet arrived.
+    arrived: Option<f64>,
+}
+
+// ── Private helpers ───────────────────────
+async fn find(services: &Services, source: Source) -> Option<Found> {
+    let link = match source {
+        Source::File(path) => {
+            let found = services.thumbnails.of_file(&services.library().ok()?, &path).await;
+            return found.ok().flatten().map(Found::File);
+        }
+        Source::Entry(url) => services.downloads.probes().preview(&url).await,
+        Source::Find(url, kind) => grab::thumbnail(&services.thumbnails, &url, kind).await,
+        Source::Data(url) => Some(url.to_string()),
+    };
+    picture_bytes(&link?).map(Found::Bytes)
+}
+
+/// Decodes a found picture; blocks until it's done.
+fn decode(images: &ImageCache, found: Found) -> Option<Image> {
+    let still = ImageLimits::new().with_first_frame_only(true);
+    let image = match found {
+        Found::File(path) => images.file_with_limits(path, 320.0, 1.0, still),
+        Found::Bytes(bytes) => images.load_with_limits(bytes, still),
+    };
+    image.wait().is_ok().then_some(image)
+}
+
+/// A made-up picture: a gradient of the source's own, for scenes.
+fn made_up(images: &ImageCache, source: &Source) -> Picture {
+    const SIZE: (u32, u32) = (160, 90);
+    let mut hash = DefaultHasher::new();
+    source.hash(&mut hash);
+    let [r, g, b, ..] = hash.finish().to_le_bytes();
+    // One in eight has none.
+    if r % 8 == 0 {
+        return Picture::None;
+    }
+    let shade = |from: u8, x: u32, y: u32| (u32::from(from) / 2 + 40 + x / 2 + y / 3).min(255) as u8;
+    let pixels = (0..SIZE.1).flat_map(|y| (0..SIZE.0).map(move |x| (x, y)));
+    let pixels: Vec<u8> = pixels.flat_map(|(x, y)| [shade(r, x, y), shade(g, y, x), shade(b, x, x), 255]).collect();
+    let image = images.rgba(SIZE.0, SIZE.1, pixels);
+    let _ = image.wait();
+    Picture::Ready(image)
+}
+
+// ── Public API ────────────────────────────
+impl Pictures {
+    pub fn new(backend: Backend) -> Pictures {
+        Pictures {
+            backend,
+            // Each is waited for off the window's thread, so nothing needs waking.
+            images: Arc::new(ImageCache::new(Arc::new(|| {}))),
+            slots: RefCell::default(),
+            waiting: RefCell::default(),
+            loading: Cell::default(),
+            asked: Cell::default(),
+            arrived: None,
+        }
+    }
+
+    /// The picture as far as it is, starting to load it when it's new.
+    pub fn get(&self, source: Source) -> Picture {
+        let used = self.asked.replace(self.asked.get() + 1);
+        let mut slots = self.slots.borrow_mut();
+        if let Some(slot) = slots.get_mut(&source) {
+            slot.used = used;
+            return slot.picture.clone();
+        }
+        let picture = if self.backend.is_live() { Picture::Loading } else { made_up(&self.images, &source) };
+        slots.insert(source.clone(), Slot { picture: picture.clone(), used });
+        if self.backend.is_live() {
+            let mut waiting = self.waiting.borrow_mut();
+            waiting.push(source);
+            if waiting.len() > WAITING {
+                slots.remove(&waiting.remove(0));
+            }
+            drop((waiting, slots));
+            self.load();
+        }
+        picture
+    }
+
+    /// Asks again for the files that had no picture: the library or the tools changed.
+    pub fn try_again(&mut self) {
+        self.slots.get_mut().retain(|_, slot| !matches!(slot.picture, Picture::None));
+    }
+
+    /// Starts as many as may load at once.
+    fn load(&self) {
+        while self.loading.get() < AT_ONCE {
+            let Some(source) = self.waiting.borrow_mut().pop() else { return };
+            self.loading.set(self.loading.get() + 1);
+            let (images, asked) = (self.images.clone(), source.clone());
+            self.backend.ask(
+                |services| async move {
+                    let found = find(&services, asked).await?;
+                    tokio::task::spawn_blocking(move || decode(&images, found)).await.ok().flatten()
+                },
+                move |s, image, tx| s.pictures.land(source, image, tx),
+            );
+        }
+    }
+
+    fn land(&mut self, source: Source, image: Option<Image>, tx: &mut Tx) {
+        self.loading.set(self.loading.get() - 1);
+        self.load();
+        let slots = self.slots.get_mut();
+        if let Some(slot) = slots.get_mut(&source) {
+            slot.picture = image.map_or(Picture::None, Picture::Ready);
+        }
+        if slots.len() > KEPT {
+            let mut used: Vec<u64> = slots.values().map(|slot| slot.used).collect();
+            used.sort_unstable();
+            let oldest = used[DROPPED];
+            slots.retain(|_, slot| slot.used >= oldest || matches!(slot.picture, Picture::Loading));
+        }
+        self.arrived.get_or_insert(tx.clock());
+        tx.live_only();
+    }
+}
+
+/// Shows what arrived; says whether something did.
+pub fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
+    let Some(arrived) = s.pictures.arrived else { return false };
+    let left = arrived + TOGETHER - now;
+    if left > 0.0 {
+        tx.wake_after(Duration::from_secs_f64(left));
+        return false;
+    }
+    s.pictures.arrived = None;
+    true
+}

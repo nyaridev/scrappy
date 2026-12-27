@@ -13,8 +13,9 @@ use crate::app::{App, View};
 use crate::theme::px;
 
 // ── Constants ─────────────────────────────
-/// A page's content is at most this wide, in points.
-const WIDEST: f32 = 1120.0;
+/// How wide a page's content gets, in points: one with tiles, and one to read down.
+pub const WIDE: f32 = 1120.0;
+pub const COLUMN: f32 = 760.0;
 
 // ── Types ─────────────────────────────────
 /// How far down each page is.
@@ -26,10 +27,11 @@ fn key(view: View) -> String {
 }
 
 // ── Public API ────────────────────────────
-/// The page of `view`, scrolling, its `parts` under each other.
-pub fn scrolling(s: &App, look: &Look, view: View, parts: Vec<El>) -> El {
+/// The page of `view`, scrolling, its `parts` under each other and at most `widest`.
+pub fn scrolling(s: &App, look: &Look, view: View, widest: f32, parts: Vec<El>) -> El {
     let gap = px(look, "--iro-space-4");
-    let column = col().w_full().max_w(WIDEST).px(gap).pt(px(look, "--iro-space-2")).pb(px(look, "--iro-space-8"));
+    let column =
+        col().w_full().max_w(widest + gap * 2.0).px(gap).pt(px(look, "--iro-space-2")).pb(px(look, "--iro-space-8"));
     let column = column.gap(gap).children(parts);
     let scrolled = s.scrolled.clone();
     col()

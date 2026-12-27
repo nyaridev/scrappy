@@ -218,6 +218,11 @@ impl Backend {
             .is_ok()
     }
 
+    /// Whether there's a scrappy-core behind it: not on made-up data.
+    pub fn is_live(&self) -> bool {
+        self.0.is_some()
+    }
+
     /// The window; `None` on made-up data.
     pub fn window(&self) -> Option<AppHandle<App>> {
         self.0.as_ref().map(|live| live.window.clone())

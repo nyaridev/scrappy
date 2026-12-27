@@ -4,10 +4,15 @@
 mod app;
 mod backend;
 mod config;
+mod download;
 mod downloads;
 #[cfg(any(test, debug_assertions))]
 mod fake;
+mod format;
+mod home;
 mod motion;
+mod parts;
+mod pictures;
 mod preferences;
 mod reports;
 mod shell;

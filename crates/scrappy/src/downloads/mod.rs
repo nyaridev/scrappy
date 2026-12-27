@@ -1,14 +1,19 @@
 //! Downloads: the kept downloads, from every page and the extension, and following each while it runs.
 
+pub mod queue;
+mod view;
+
 // ── Imports ───────────────────────────────
 use std::collections::HashSet;
 use std::time::Duration;
 
 use iro_ui::rune::Tx;
 use scrappy_core::jobs::{JobId, JobProgress, JobResult};
-use scrappy_core::media::{DownloadEntry, DownloadState};
+use scrappy_core::media::{DownloadEntry, DownloadSource, DownloadState};
 
 use crate::app::App;
+
+pub use view::view;
 
 // ── Constants ─────────────────────────────
 /// The list is read again at most this often, in seconds: a grab of a thousand files ends a thousand times.
@@ -19,6 +24,8 @@ const RELOAD_EVERY: f64 = 0.5;
 pub struct State {
     /// Newest first.
     pub entries: Vec<DownloadEntry>,
+    /// The page shows only those from here.
+    from: Option<DownloadSource>,
     /// Jobs the list was read again for already: tool installs report progress too and aren't downloads.
     looked_up: HashSet<JobId>,
     /// The list changed in scrappy-core since it was read.
@@ -58,6 +65,31 @@ pub fn load(s: &mut App) {
             s.downloads.keep(entries);
         },
     );
+}
+
+/// The page's own downloads changed: the list is read again.
+pub fn changed(s: &mut App) {
+    s.downloads.stale = true;
+}
+
+/// Takes a finished download out of the list; its file stays.
+pub fn remove(s: &mut App, id: JobId) {
+    s.downloads.entries.retain(|entry| entry.id != id);
+    s.backend.run(
+        move |services| services.downloads.remove(id),
+        |s, entries, tx| match entries {
+            Ok(entries) => s.downloads.keep(entries),
+            Err(why) => {
+                s.downloads.stale = true;
+                s.fail("Couldn't remove the download", why, tx);
+            }
+        },
+    );
+}
+
+/// Takes out the finished ones, or only those from `source`.
+pub fn clear(s: &mut App, source: Option<DownloadSource>) {
+    s.backend.run(move |services| services.downloads.clear(source), |s, entries, _| s.downloads.keep(entries));
 }
 
 /// A job reported: one that isn't in the list yet may be a download the extension started.

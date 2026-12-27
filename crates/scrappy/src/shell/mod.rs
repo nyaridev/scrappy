@@ -9,6 +9,7 @@ pub mod page;
 pub mod text_menu;
 
 // ── Imports ───────────────────────────────
+use std::rc::Rc;
 use std::time::Duration;
 
 use iro_ui::rune::{Cx, El, ScrollSpec, col, el};
@@ -20,15 +21,23 @@ pub use confirm::Confirm;
 pub use header::{HEIGHT, TRAFFIC_LIGHTS};
 pub use notice::Notice;
 
-use crate::app::{App, Frame};
-use crate::motion;
+use crate::app::{App, Frame, View};
+use crate::parts::menu;
 use crate::theme::{self, color, px, words};
+use crate::{download, downloads, home, motion};
 
 // ── Private helpers ───────────────────────
 /// The page that's open.
-fn page(s: &App, look: &Look) -> El {
-    let name = words(look, format!("{:?}", s.view), "--iro-text-lg", "--iro-fg");
-    page::scrolling(s, look, s.view, vec![name])
+fn page(s: &App, look: &Rc<Look>, layer: &mut Vec<El>) -> El {
+    match s.view {
+        View::Home => home::view(s, look),
+        View::Download => download::view(s, look, layer),
+        View::Downloads => downloads::view(s, look),
+        other => {
+            let name = words(&**look, format!("{other:?}"), "--iro-text-lg", "--iro-fg");
+            page::scrolling(s, look, other, page::COLUMN, vec![name])
+        }
+    }
 }
 
 /// The window with the look's own round corners and a hairline along them, over the transparent one the system gives it:
@@ -55,32 +64,34 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
     if s.follows_size.get() {
         let (width, height) = cx.window_size();
         iro_ui::set_viewport(width, height);
+        s.room.resize(width, height);
     }
     let look = theme::look(s.settings.look.theme, cx);
     let mut layer = Vec::new();
+    s.room.begin();
+    s.clock_24.set(cx.uses_24_hour_time());
 
     let header = header::header(s, &look, cx.is_maximized(), &mut layer);
     let mut window = col().w_full().h_full().child(header);
     window = match &s.library {
         None => window.child(center(&look, Spinner::new().build(&*look)).key("loading")),
         Some(LibraryStatus::Ready { .. }) => {
-            window.child(motion::page(&look, format!("view-{:?}", s.view), page(s, &look)))
+            window.child(motion::page(&look, format!("view-{:?}", s.view), page(s, &look, &mut layer)))
         }
         Some(_) => window.child(center(&look, words(&*look, "Setup", "--iro-text-lg", "--iro-fg")).key("setup")),
     };
 
-    window = window.children(text_menu::view(s, &look, &mut layer));
+    window = window.children(menu::view(s, &look, &mut layer)).children(text_menu::view(s, &look, &mut layer));
     Toaster::new("toasts", &s.toasts).on_change(|s: &mut App| &mut s.toasts, |_, _, _| {}).build(&*look, &mut layer);
     let open = !layer.is_empty();
     if open && !s.follows_size.get() {
         cx.window_size();
     }
     s.follows_size.set(open);
-    let narrow = s.narrow.clone();
+    let room = s.room.clone();
     let window = window.key("window").on_layout_any(move |[_, _, width, height], tx| {
         iro_ui::set_viewport(width, height);
-        // The view runs again only when the header changes.
-        if narrow.replace(width < header::NARROW) == (width < header::NARROW) {
+        if !room.resize(width, height) {
             tx.live_only();
         }
         // Windows says whether it snapped the window only once that's done.

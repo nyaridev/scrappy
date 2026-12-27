@@ -2,13 +2,13 @@
 //! when it ends; anyone may look up its progress.
 
 // ── Imports ───────────────────────────────
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 
 use iro_ui::rune::Tx;
 use scrappy_core::jobs::{JobEvent, JobId, JobProgress, JobResult};
 
 use crate::app::App;
-use crate::downloads;
+use crate::{downloads, home};
 
 // ── Constants ─────────────────────────────
 /// Jobs that ended lately are kept, for one that ends before its id reached the window.
@@ -22,6 +22,8 @@ pub struct State {
     progress: HashMap<JobId, JobProgress>,
     ended: VecDeque<(JobId, JobResult)>,
     waiting: HashMap<JobId, Then>,
+    /// Asked to stop, and still winding down.
+    stopping: HashSet<JobId>,
 }
 
 // ── Public API ────────────────────────────
@@ -31,10 +33,30 @@ impl State {
         self.progress.get(&id)
     }
 
+    /// Whether it was asked to stop and hasn't ended.
+    pub fn stopping(&self, id: JobId) -> bool {
+        self.stopping.contains(&id)
+    }
+
     /// Made-up progress, for a scene.
     #[cfg(any(test, debug_assertions))]
     pub fn pretend(&mut self, progress: JobProgress) {
         self.progress.insert(progress.id, progress);
+    }
+}
+
+/// Asks job `id` to stop.
+pub fn stop(s: &mut App, id: JobId) {
+    if s.reports.stopping.insert(id) {
+        s.backend.run(
+            move |services| services.jobs.cancel(id),
+            move |s, found, _| {
+                // It had ended already.
+                if !found {
+                    s.reports.stopping.remove(&id);
+                }
+            },
+        );
     }
 }
 
@@ -58,10 +80,12 @@ pub fn take(s: &mut App, events: Vec<JobEvent>, tx: &mut Tx) {
             JobEvent::Finished(finished) => {
                 let (id, result) = (finished.id, finished.result);
                 s.reports.progress.remove(&id);
+                s.reports.stopping.remove(&id);
                 if let Some(then) = s.reports.waiting.remove(&id) {
                     then(s, &result, tx);
                 }
                 downloads::ended(s, id, &result);
+                home::changed(s);
                 s.reports.ended.push_back((id, result));
                 if s.reports.ended.len() > KEPT {
                     s.reports.ended.pop_front();

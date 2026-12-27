@@ -1,12 +1,12 @@
 //! Thumbnail: a small JPEG of a library file for the Gallery, made once with FFmpeg (an image scaled down, a video's
-//! frame a few seconds in) and kept in `.scrappy/thumbs/`. The window gets it as a `data:` URL, so its CSP needs no
-//! asset protocol (ADR-0005). An SVG is sent as it is. A link whose listing has videos but no picture (a post on X)
-//! gets its first video's first frame the same way, straight from the web, and so does each of Grab's finds.
+//! frame a few seconds in) and kept in `.scrappy/thumbs/`. An SVG is its own. A link whose listing has videos but no
+//! picture (a post on X) gets its first video's first frame the same way, straight from the web, and so does each of
+//! Grab's finds: those come as `data:` URLs, which the extension takes too.
 
 // ── Imports ───────────────────────────────
 use std::ffi::OsStr;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -85,6 +85,12 @@ async fn web_frame(ffmpeg: &Path, url: &str, at: Option<&str>) -> Option<String>
 }
 
 // ── Public API ────────────────────────────
+/// The bytes of a picture that came as a `data:` URL.
+pub fn picture_bytes(url: &str) -> Option<Vec<u8>> {
+    let (_, encoded) = url.strip_prefix("data:image/")?.split_once(";base64,")?;
+    STANDARD.decode(encoded).ok()
+}
+
 /// The first frame of the video at `url` (http or https only), as a `data:` URL; `None` without FFmpeg, or when the
 /// video can't be read.
 pub(super) async fn video_frame(toolbox: &Toolbox, url: &str) -> Option<String> {
@@ -116,14 +122,14 @@ impl Thumbnails {
         if video { None } else { probe::thumbnail(Some(&url)).await }
     }
 
-    /// The thumbnail of the library file at `path` (relative to `root`), as a `data:` URL. `None` for a file with no
-    /// picture (audio, documents) or one FFmpeg can't read.
-    pub async fn get(&self, root: &Path, path: &str) -> Result<Option<String>, String> {
+    /// The thumbnail of the library file at `path` (relative to `root`): the picture file that has it. `None` for a
+    /// file with no picture (audio, documents) or one FFmpeg can't read.
+    pub async fn of_file(&self, root: &Path, path: &str) -> Result<Option<PathBuf>, String> {
         let file = library::locate(root, path)?;
         let ext = file.extension().and_then(|e| e.to_str()).unwrap_or_default().to_ascii_lowercase();
         if ext == "svg" {
             let small = fs::metadata(&file).is_ok_and(|m| m.len() <= SVG_MAX_BYTES);
-            return Ok(small.then(|| fs::read(&file).ok()).flatten().map(|bytes| data_url("image/svg+xml", &bytes)));
+            return Ok(small.then_some(file));
         }
         let video = VIDEO.contains(&ext.as_str());
         if !video && !IMAGE.contains(&ext.as_str()) {
@@ -147,13 +153,13 @@ impl Thumbnails {
                 return Ok(None);
             }
         }
-        Ok(fs::read(&thumb).ok().map(|bytes| data_url("image/jpeg", &bytes)))
+        Ok(Some(thumb))
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{Thumbnails, fresh};
+    use super::{Thumbnails, data_url, fresh, picture_bytes};
     use crate::tools::Toolbox;
     use std::fs;
 
@@ -164,10 +170,16 @@ mod tests {
         fs::write(root.join("song.mp3"), "x").unwrap();
         fs::write(root.join("logo.svg"), "<svg xmlns='http://www.w3.org/2000/svg'/>").unwrap();
         let thumbnails = Thumbnails::new(Toolbox::new(root.join("tools")));
-        assert_eq!(thumbnails.get(root, "song.mp3").await.unwrap(), None);
-        let svg = thumbnails.get(root, "logo.svg").await.unwrap().unwrap();
-        assert!(svg.starts_with("data:image/svg+xml;base64,"));
-        assert!(thumbnails.get(root, "../outside.jpg").await.is_err());
+        assert_eq!(thumbnails.of_file(root, "song.mp3").await.unwrap(), None);
+        assert!(thumbnails.of_file(root, "logo.svg").await.unwrap().unwrap().ends_with("logo.svg"));
+        assert!(thumbnails.of_file(root, "../outside.jpg").await.is_err());
+    }
+
+    #[test]
+    fn a_data_url_gives_its_bytes_back() {
+        assert_eq!(picture_bytes(&data_url("image/png", b"png")).unwrap(), b"png");
+        assert_eq!(picture_bytes("https://example.com/a.png"), None);
+        assert_eq!(picture_bytes("data:text/html;base64,YQ=="), None);
     }
 
     /// Makes a 2-second video and a large PNG with FFmpeg, then thumbnails both. `SCRAPPY_TOOLS` names a tools folder
@@ -192,10 +204,11 @@ mod tests {
         }
         let thumbnails = Thumbnails::new(toolbox);
         for name in ["clip.mp4", "big.png"] {
-            let url = thumbnails.get(root, name).await.unwrap().expect(name);
-            assert!(url.starts_with("data:image/jpeg;base64,"));
-            // Kept: asking again reads the saved one.
-            assert_eq!(thumbnails.get(root, name).await.unwrap().unwrap(), url);
+            let thumb = thumbnails.of_file(root, name).await.unwrap().expect(name);
+            let made = fs::metadata(&thumb).unwrap().modified().unwrap();
+            // Kept: asking again finds the saved one.
+            assert_eq!(thumbnails.of_file(root, name).await.unwrap().unwrap(), thumb);
+            assert_eq!(fs::metadata(&thumb).unwrap().modified().unwrap(), made);
         }
         assert_eq!(fs::read_dir(root.join(".scrappy/thumbs")).unwrap().count(), 2);
     }

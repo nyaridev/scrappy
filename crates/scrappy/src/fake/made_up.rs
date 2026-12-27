@@ -1,0 +1,195 @@
+//! Made up: a library, downloads and links that don't exist, for scenes and tests.
+
+// ── Imports ───────────────────────────────
+use scrappy_core::jobs::{JobPhase, JobProgress};
+use scrappy_core::library::{Day, RecentDownload, Stats, Tally};
+use scrappy_core::media::{DownloadEntry, DownloadSource, DownloadState, ListEntry, Probe, Section};
+
+use crate::format;
+
+// ── Constants ─────────────────────────────
+const TITLES: [&str; 8] = [
+    "How a lighthouse lamp is made",
+    "Building a wooden kayak, part 2",
+    "Night train through the mountains",
+    "Ten soups for a cold week",
+    "The quietest room in the world",
+    "Restoring a 1962 film projector",
+    "A walk along the frozen coast",
+    "Synth jam no. 14",
+];
+
+// ── Private helpers ───────────────────────
+fn tally(name: &str, files: u32, megabytes: u64) -> Tally {
+    Tally { name: name.into(), files, bytes: megabytes * 1_000_000 }
+}
+
+fn entry(id: u32, state: DownloadState, title: &str) -> DownloadEntry {
+    let done = state == DownloadState::Done;
+    DownloadEntry {
+        id,
+        source: DownloadSource::Download,
+        url: format!("https://example.com/watch/{id}"),
+        title: title.into(),
+        preset: "Video (MP4)".into(),
+        state,
+        thumbnail: (!id.is_multiple_of(4)).then(|| format!("data:image/png;base64,{id}")),
+        file: Some(if done { format!("Videos/example/Channel/{title}.mp4") } else { "Videos/example".into() }),
+        files: None,
+        skipped: None,
+        size: done.then_some(48_300_000 + u64::from(id) * 1_700_000),
+        error: None,
+        types: Vec::new(),
+    }
+}
+
+// ── Public API ────────────────────────────
+pub fn stats() -> Stats {
+    let day = |i: u32| Day {
+        day: format!("2026-{:02}-{:02}", if i < 4 { 11 } else { 12 }, if i < 4 { 27 + i } else { i - 3 }),
+        files: [3, 0, 7, 12, 5, 1, 0, 9, 22, 4][(i % 10) as usize],
+        bytes: u64::from(i % 10) * 84_000_000,
+    };
+    Stats {
+        files: 12_408,
+        bytes: 184_300_000_000,
+        kinds: vec![
+            tally("video", 1_204, 131_000),
+            tally("social", 2_980, 31_400),
+            tally("image", 7_900, 14_100),
+            tally("audio", 310, 6_800),
+            tally("site", 14, 1_000),
+        ],
+        sites: vec![
+            tally("youtube", 1_010, 0),
+            tally("bluesky", 760, 0),
+            tally("instagram", 522, 0),
+            tally("example.com", 210, 0),
+            tally("vimeo", 48, 0),
+        ],
+        days: (0..30).map(day).collect(),
+    }
+}
+
+pub fn recent() -> Vec<RecentDownload> {
+    let kinds = ["video", "social", "image", "audio", "video", "file", "image", "site"];
+    let files = TITLES.iter().zip(kinds).enumerate();
+    let file = |(i, (title, kind)): (usize, (&&str, &str))| RecentDownload {
+        path: format!("Videos/example/{title}.mp4"),
+        name: (*title).into(),
+        kind: kind.into(),
+        site: Some("example.com".into()),
+        bytes: 48_300_000 + i as u64 * 9_100_000,
+        downloaded_at: format::now() - i as i64 * 40_000,
+    };
+    files.map(file).collect()
+}
+
+/// One of each state, newest first.
+pub fn downloads() -> Vec<DownloadEntry> {
+    use DownloadState::{Cancelled, Done, Failed, Queued, Running};
+    let mut entries: Vec<_> = [Queued, Running, Running, Running, Done, Done, Failed, Cancelled, Done]
+        .into_iter()
+        .enumerate()
+        .map(|(i, state)| entry(20 - i as u32, state, TITLES[i % TITLES.len()]))
+        .collect();
+    let profile = &mut entries[2];
+    (profile.source, profile.title) = (DownloadSource::Grab, "bsky.app/profile/example".into());
+    (profile.types, profile.thumbnail) = (vec!["JPG".into(), "MP4".into()], None);
+    entries[4].error = Some("Kept without audio".into());
+    let list = &mut entries[5];
+    (list.source, list.files, list.skipped) = (DownloadSource::Scrape, Some(212), Some(3));
+    list.file = Some("Sites/example.com".into());
+    entries[6].error = Some("The site says this video is private.".into());
+    entries
+}
+
+/// How far the running ones are.
+pub fn progress() -> Vec<JobProgress> {
+    let of = |id, phase, done, total, message: Option<&str>| JobProgress {
+        id,
+        phase,
+        done,
+        total,
+        speed: Some(6_400_000),
+        eta: Some(42),
+        message: message.map(Into::into),
+    };
+    vec![
+        of(19, JobPhase::Download, 61_000_000, Some(148_000_000), None),
+        of(18, JobPhase::Items, 34, Some(120), Some("photo_0034.jpg")),
+        of(17, JobPhase::Encode, 71, Some(100), None),
+    ]
+}
+
+/// Many finished ones, for the list's length.
+pub fn many_downloads(count: u32) -> Vec<DownloadEntry> {
+    (0..count).rev().map(|i| entry(100 + i, DownloadState::Done, TITLES[(i % 8) as usize])).collect()
+}
+
+fn videos(count: u32, tall: bool) -> Vec<ListEntry> {
+    let video = |i: u32| ListEntry {
+        url: format!("https://example.com/{}/{i}", if tall { "short" } else { "video" }),
+        title: format!("{}, part {}", TITLES[(i % 8) as usize], i + 1),
+        duration: (!tall).then(|| f64::from(80 + i * 97 % 2400)),
+        views: Some(u64::from(i) * 7_919 % 2_000_000),
+        tall,
+    };
+    (0..count).map(video).collect()
+}
+
+/// A single video.
+pub fn video() -> Probe {
+    Probe {
+        url: "https://example.com/watch/1".into(),
+        title: TITLES[0].into(),
+        channel: Some("Example Workshop".into()),
+        duration: Some(1_284.0),
+        site: Some("Example".into()),
+        thumbnail: Some("data:image/png;base64,1".into()),
+        heights: vec![2160, 1440, 1080, 720, 480, 360],
+        count: None,
+        more: false,
+        files: false,
+        items: Vec::new(),
+        sections: Vec::new(),
+        entries: Vec::new(),
+        video: None,
+    }
+}
+
+/// A playlist read from one of its videos.
+pub fn playlist() -> Probe {
+    let (title, video) = ("Everything about boats".into(), Some("https://example.com/watch/1".into()));
+    Probe { title, video, duration: None, count: Some(40), entries: videos(40, false), ..self::video() }
+}
+
+/// A channel with two lists.
+pub fn channel() -> Probe {
+    let list = |title: &str, count: u32, tall| Section {
+        url: format!("https://example.com/@workshop/{}", title.to_lowercase()),
+        title: title.into(),
+        count,
+        more: false,
+        entries: videos(count, tall),
+    };
+    let sections = vec![list("Videos", 320, false), list("Shorts", 64, true)];
+    Probe { title: "Example Workshop".into(), duration: None, count: Some(384), sections, ..self::video() }
+}
+
+/// A profile whose files are kept as they are.
+pub fn profile() -> Probe {
+    Probe {
+        title: "example.bsky.social".into(),
+        channel: None,
+        duration: None,
+        site: Some("Bluesky".into()),
+        thumbnail: None,
+        heights: Vec::new(),
+        count: Some(50),
+        more: true,
+        files: true,
+        items: vec!["photo_0001.jpg".into(), "photo_0002.jpg".into(), "clip_0003.mp4".into()],
+        ..self::video()
+    }
+}

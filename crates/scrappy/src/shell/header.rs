@@ -94,7 +94,7 @@ fn brand(s: &App, look: &Look) -> El {
 fn pages(s: &App, look: &Look) -> El {
     let options = PAGES.map(|view| {
         let option = SegmentedOption::new(format!("{view:?}"), format!("{view:?}"));
-        if s.narrow.get() { option } else { option.icon(icon_of(view)) }
+        if s.room.under(NARROW) { option } else { option.icon(icon_of(view)) }
     });
     let now = format!("{:?}", s.view);
     let pick = |s: &mut App, page: &str| {

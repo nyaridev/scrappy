@@ -26,4 +26,4 @@ pub use engine::set_media_options;
 pub use presets::{PresetInfo, presets};
 pub use probe::{ListEntry, Probe, Section};
 pub use probes::Probes;
-pub use thumbnail::Thumbnails;
+pub use thumbnail::{Thumbnails, picture_bytes};
