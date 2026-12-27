@@ -6,7 +6,6 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
-use ts_rs::TS;
 
 use super::catalog;
 use crate::settings;
@@ -18,9 +17,8 @@ const WRITE_PROBE: &str = ".scrappy-write-test";
 
 // ── Types ─────────────────────────────────
 /// What Scrappy found at a folder path the user picked or typed.
-#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
 pub struct FolderCheck {
     /// The path as Scrappy will use it.
     pub path: PathBuf,
@@ -35,9 +33,8 @@ pub struct FolderCheck {
 }
 
 /// Where the library stands, for the first-run screen.
-#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "state", rename_all = "camelCase")]
-#[ts(export)]
 pub enum LibraryStatus {
     /// No folder picked yet.
     NotSet,

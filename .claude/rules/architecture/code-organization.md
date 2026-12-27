@@ -1,8 +1,6 @@
 ---
 paths:
   - "crates/**"
-  - "src-tauri/src/**"
-  - "src/**"
   - "extension/entrypoints/**"
   - "extension/lib/**"
   - "scripts/**"
@@ -16,12 +14,13 @@ paths:
   split, along responsibilities, updating every import in the same step.
 - `pnpm check` runs `scripts/check-size.mjs`: it fails over 1200 lines and warns over 1000.
 - Before adding to a file over 1000 lines, split it first or put the new code in its own file.
-- Exempt: generated files (`src/lib/types/`), and pure data tables (built-in presets, packs), which the rule names.
+- Exempt: generated files (`extension/lib/types/`), and pure data tables (built-in presets, packs), which the rule names.
 
 ## One job per file
 
-- Each file does one thing and its name says what. `lib.rs`, `main.rs`, `main.tsx` and `mod.rs` only wire things up.
-- One React component per file, named after it (`FormatPicker.tsx`).
+- Each file does one thing and its name says what. `lib.rs` and `main.rs` only wire things up; a page's `mod.rs`
+  holds its state and what its clicks do.
+- One React component per file, named after it (`MediaRow.tsx`).
 - A core module starts as `<name>.rs`; when it grows a second file, it becomes `<name>/mod.rs` plus one file per part.
 
 ## Section order

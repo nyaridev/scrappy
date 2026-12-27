@@ -1,0 +1,73 @@
+---
+paths:
+  - "crates/scrappy/**"
+  - "build/**"
+---
+
+# Window (Rune + iro-ui)
+
+One process: the window calls `scrappy-core` directly (ADR-0044). It doesn't decide, parse or touch files.
+
+## Threads
+
+- The window's thread only draws and answers clicks. Everything that touches files, the catalog, the network or a process
+  goes through `backend.rs`: `run` for work that blocks, `ask` for work that waits (it also gives core its Tokio
+  runtime, which starting a job needs), `save` for settings, one after the other.
+- Their second closure gets the answer back on the window's thread, with the whole `App`. Check there that it's still
+  wanted: the user may have typed something else by then.
+- Jobs report through `reports.rs`: `when_done` for the end, `of` for the progress. No page listens by itself.
+- Ask to be polled later with `tx.wake_after_key`, never `wake_after`, in anything that runs at each poll: unkeyed
+  waits pile up. A window at rest draws nothing; the smoke test and `RUNE_PERF_WARN` show when one does.
+
+## Layout
+
+- `main.rs` wires things up, `app.rs` holds the one `App` and its `poll`, `config.rs` the folders and arguments.
+- `shell/`: the header, the page it shows, notices, confirmations, text menus, the opening and closing effect.
+- `<page>/`: `mod.rs` (its state and what clicks do), `view.rs` (how it looks), `tests.rs`. `settings/` has a file per
+  card; `setup.rs` the first-run screens; `tools.rs` and `update.rs` what both Settings and those show.
+- `parts/`: what several pages are made of. Look there before drawing something new. `system/`: tray, start entry,
+  window edge.
+- `fake/`: made-up data and the scenes.
+
+## Drawing
+
+- Build from iro-ui's components. A control it lacks is drawn here from its nodes and tokens, with a `shortcut:`
+  comment naming what iro-ui would need.
+- Colors and sizes come from `--iro-*` tokens through `theme.rs`, never raw values.
+- Nothing jumps: `motion::fold` for what appears above other things, `motion::page` for one page after another.
+- A long list draws only its visible rows (`virtual_rows`), and a window has one such list at a time: Rune draws two
+  wrongly.
+- Read `cx.window_size()` in no view: it lays everything out at each step of a resize. `s.room` has the size.
+- Every control has a label, works from the keyboard and never relies on color alone. The window buttons stay out of the
+  Tab order. When a focused control goes away Rune focuses its neighbour, so a view that replaces another says where the
+  keyboard goes.
+- Rows and tiles the user acts on have a right-click menu with the same actions as their buttons (`parts/menu.rs`,
+  `parts/files.rs`); text has the app's own (`shell/text_menu.rs`).
+- Every page works from 820 × 560 up to a wide screen, light and dark.
+
+## Checking a change
+
+- `cargo run -p scrappy -- --scene <name> --snap <file.png> [--size 820x560]` draws a scene to a picture, without a
+  window. Scenes are in `fake/mod.rs`: add one for a new state, on made-up data only.
+- Tests run a page without a window (`Runtime` in the `tests.rs` files): click by key, then look at the state.
+- `cargo run -p scrappy -- --data-dir <folder>` runs the real app on data of its own beside the user's.
+- `pnpm smoke` runs the real app on a hidden desktop (Windows). Never open a test window on the user's screen.
+
+## How to add a page
+
+1. Add a `View` in `app.rs` and its place in the header (`shell/header.rs`: `PAGES` or `BUTTONS`, with its icon).
+2. Write `<page>/mod.rs` and `view.rs`, keep its state in `App`, and draw it in `shell/mod.rs::page`.
+3. Give it a scene in light and dark, and a test for what its clicks do.
+
+## Installers and updates
+
+- `build/installer.nsi` is the Windows installer. Versions since 0.2.0 update into it through Tauri's updater, so its
+  switches, folder, file names and registry entries stay as they are (ADR-0044).
+- `scripts/package-mac.sh` and `package-linux.sh` make the others; `scripts/sign-release.mjs` writes `latest.json`.
+- Try any change to them under another name: build with `SCRAPPY_TEST_ID`, `SCRAPPY_TEST_UPDATES` and
+  `SCRAPPY_TEST_UPDATE_KEY` set, and give `makensis` the names its header lists. Never over the user's own copy.
+
+## Updating iro-ui
+
+Change the tag and Rune's revision together in the root `Cargo.toml` (iro-ui's own `Cargo.toml` names it), and read
+iro-ui's `CHANGELOG.md` first. Never use a path or a branch.

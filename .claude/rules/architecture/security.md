@@ -1,7 +1,6 @@
 ---
 paths:
   - "crates/**"
-  - "src-tauri/**"
   - "extension/**"
 ---
 
@@ -25,8 +24,8 @@ The reasons are in ADR-0005.
 
 ## Inputs
 
-- Check every argument from the window or the extension in Rust: URLs are `http` or `https` only; paths are resolved
-  and must stay inside the library root (or a folder the user picked in a Rust-opened dialog). The library folder
+- Check in core every argument the user typed or the extension sent: URLs are `http` or `https` only; paths are resolved
+  and must stay inside the library root (or a folder the user picked in the system's dialog). The library folder
   itself may be typed: `library::check` takes full paths only, and `library::setup` checks again before it creates
   anything.
 - Messages from the extension: check size and shape in `bridge` before using anything in them.
@@ -34,8 +33,8 @@ The reasons are in ADR-0005.
   never unpack or run it. yt-dlp's own updater checks its updates (ADR-0012).
 - The extension fetched from a release must match the SHA-256 GitHub gives for the asset, and is unpacked with every
   entry kept inside its folder (ADR-0040).
-- Scrappy's own updates are signed: the updater checks each against the public key in `tauri.conf.json` before it
-  runs it, with `requireSignedVersion` on. The private key lives only in GitHub's secrets (ADR-0037).
+- Scrappy's own updates are signed: `update` checks each file against the owner's public key, and the version in its
+  signed comment, before it runs it. The private key lives only in GitHub's secrets (ADR-0037, ADR-0044).
 
 ## Logs and errors
 
@@ -46,6 +45,5 @@ The reasons are in ADR-0005.
 
 ## Window
 
-- Grant the window no plugin permissions without an ADR-0005 change, and never load a remote URL in it.
-- The CSP's `media-src` is the app's `scrappy:` protocol only (ADR-0023); it serves library video and audio, checked
-  by `library::serve`.
+- The window shows text and pictures, never a page: links open in the user's browser.
+- A file is opened, played or shown only by a path core has checked to be inside the library (`library::locate`).

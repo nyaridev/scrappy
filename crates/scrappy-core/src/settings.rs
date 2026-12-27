@@ -8,7 +8,6 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use serde::{Deserialize, Serialize};
-use ts_rs::TS;
 
 use crate::dedupe::Strictness;
 use crate::hunt::ImageEngine;
@@ -46,9 +45,8 @@ pub struct Settings {
 }
 
 /// What the user chose beyond the basics (ADR-0034).
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
-#[ts(export)]
 pub struct Preferences {
     pub media: MediaOptions,
     /// An `http`, `https`, `socks5` or `socks5h` proxy for every request, without a user or password; empty for none.
@@ -82,9 +80,8 @@ impl Default for Preferences {
 }
 
 /// What yt-dlp saves besides the video, where a single download goes, and what the Download view starts on.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
-#[ts(export)]
 pub struct MediaOptions {
     /// Subtitles in `subtitle_languages`, embedded into the video.
     pub subtitles: bool,
@@ -120,18 +117,16 @@ impl Default for MediaOptions {
 }
 
 /// What each view shows when it first opens.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
-#[ts(export)]
 pub struct StartValues {
     pub grab: GrabStart,
     pub scrape: ScrapeStart,
     pub hunt: HuntStart,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
-#[ts(export)]
 pub struct GrabStart {
     pub min_kb: u32,
     pub remove_duplicates: bool,
@@ -143,9 +138,8 @@ impl Default for GrabStart {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
-#[ts(export)]
 pub struct ScrapeStart {
     pub depth: u32,
     pub pages: u32,
@@ -159,9 +153,8 @@ impl Default for ScrapeStart {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
-#[ts(export)]
 pub struct HuntStart {
     pub pages: u32,
     pub per_source: u32,
@@ -177,9 +170,8 @@ impl Default for HuntStart {
 }
 
 /// The Gallery player's sound, kept between runs (ADR-0023).
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
-#[ts(export)]
 pub struct Player {
     /// From 0 to 1.
     pub volume: f64,
@@ -193,9 +185,8 @@ impl Default for Player {
 }
 
 /// How downloads run (ADR-0017).
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
-#[ts(export)]
 pub struct DownloadLimits {
     /// How many downloads run at once, across the app; a playlist's videos count one each.
     pub at_once: u32,

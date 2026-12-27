@@ -11,7 +11,6 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use reqwest::Url;
 use serde::{Deserialize, Serialize};
-use ts_rs::TS;
 
 use super::engine;
 use crate::library::template::Fields;
@@ -36,9 +35,8 @@ const PLAYLIST_HEIGHTS: &[u32] = &[2160, 1440, 1080, 720, 480, 360];
 
 // ── Types ─────────────────────────────────
 /// What the window shows about a link before it's downloaded.
-#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
 pub struct Probe {
     pub url: String,
     pub title: String,
@@ -67,25 +65,22 @@ pub struct Probe {
 }
 
 /// One video of a list, as the probe listed it.
-#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
 pub struct ListEntry {
     /// Its link; also how a download leaves it out.
     pub url: String,
     pub title: String,
     /// Seconds.
     pub duration: Option<f64>,
-    #[ts(type = "number | null")]
     pub views: Option<u64>,
     /// Its thumbnail is taller than wide (a short); the picture comes from `Downloads::preview`.
     pub tall: bool,
 }
 
 /// One list inside a channel's listing.
-#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
 pub struct Section {
     pub url: String,
     /// `Videos`, `Shorts`: the list's title without the channel's name.

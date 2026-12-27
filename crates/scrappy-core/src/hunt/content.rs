@@ -18,7 +18,6 @@ use markup5ever_rcdom::{Handle, Node, NodeData, RcDom, SerializableHandle};
 use regex::Regex;
 use reqwest::Url;
 use serde::{Deserialize, Serialize};
-use ts_rs::TS;
 
 use crate::grab::{FindKind, classify};
 
@@ -76,9 +75,8 @@ static CSS_URL: LazyLock<Regex> =
 
 // ── Types ─────────────────────────────────
 /// A kind of image data in a page; each has its own switch.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
 pub enum ImageKind {
     /// `<img src>`.
     Img,

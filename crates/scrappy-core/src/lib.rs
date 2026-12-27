@@ -1,5 +1,5 @@
-//! scrappy-core: everything Scrappy does. It never uses Tauri: the shell in `src-tauri/` calls it and forwards results
-//! and progress to the window (ADR-0001).
+//! scrappy-core: everything Scrappy does, with no window code: the app in `crates/scrappy` calls it off its window's thread
+//! and shows what it reports (ADR-0044).
 
 pub mod app;
 pub mod bridge;

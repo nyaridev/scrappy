@@ -10,7 +10,6 @@ use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
-use ts_rs::TS;
 
 // ── Constants ─────────────────────────────
 /// Progress reports closer together than this are dropped, so a fast download doesn't flood the window.
@@ -21,13 +20,12 @@ const QUEUE_CHECK: Duration = Duration::from_millis(200);
 // ── Types ─────────────────────────────────
 pub type JobId = u32;
 
-/// Where reports go: the shell turns them into `job-progress` and `job-finished` events.
+/// Where reports go: the window gathers them.
 pub type Reporter = Arc<dyn Fn(JobEvent) + Send + Sync>;
 
 /// What a job is doing right now.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
 pub enum JobPhase {
     /// Waiting for a free slot in its queue.
     Queued,
@@ -40,27 +38,21 @@ pub enum JobPhase {
 }
 
 /// How far a job has got. Sizes are bytes (microseconds while encoding), speed is per second, eta is seconds.
-#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
 pub struct JobProgress {
     pub id: JobId,
     pub phase: JobPhase,
-    #[ts(type = "number")]
     pub done: u64,
-    #[ts(type = "number | null")]
     pub total: Option<u64>,
-    #[ts(type = "number | null")]
     pub speed: Option<u64>,
-    #[ts(type = "number | null")]
     pub eta: Option<u64>,
     pub message: Option<String>,
 }
 
 /// How a job ended.
-#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "state", rename_all = "camelCase")]
-#[ts(export)]
 pub enum JobResult {
     Done,
     Failed { message: String },
@@ -68,9 +60,8 @@ pub enum JobResult {
 }
 
 /// A job's end, sent once.
-#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
 pub struct JobFinished {
     pub id: JobId,
     pub result: JobResult,

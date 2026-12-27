@@ -8,7 +8,6 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use serde::{Deserialize, Serialize};
-use ts_rs::TS;
 
 use super::rewrite::Saved;
 use crate::grab::{Find, Kept};
@@ -40,9 +39,8 @@ pub(super) struct Mirror {
 }
 
 /// A mirror's images and videos, for the window to pick from.
-#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
 pub struct MirrorMedia {
     pub site: String,
     /// The address the mirror started from: the Referer of its media's thumbnails.

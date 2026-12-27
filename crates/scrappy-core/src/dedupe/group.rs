@@ -7,7 +7,6 @@ use std::cmp::Reverse;
 use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
-use ts_rs::TS;
 
 // ── Constants ─────────────────────────────
 /// How far two shapes may differ (width over height) and still be one picture: 3%.
@@ -19,9 +18,8 @@ const QUARTERS: u32 = 4;
 
 // ── Types ─────────────────────────────────
 /// How alike two pictures must be to count as copies.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
 pub enum Strictness {
     /// Only resized or re-saved copies.
     Strict,
@@ -31,23 +29,20 @@ pub enum Strictness {
 }
 
 /// A hashed picture.
-#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
 pub struct Picture {
     /// Relative to the library root.
     pub path: String,
     pub name: String,
     pub width: u32,
     pub height: u32,
-    #[ts(type = "number")]
     pub bytes: u64,
     /// Its extension in capitals: `JPG`, `PNG`.
     pub format: String,
     /// A JPEG's estimated quality, 1 to 100.
     pub quality: Option<u8>,
     #[serde(skip)]
-    #[ts(skip)]
     pub hash: u64,
 }
 

@@ -13,7 +13,6 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use tokio::sync::Semaphore;
 use tokio::task::JoinSet;
-use ts_rs::TS;
 
 use super::find::FindKind;
 use super::save::{catalog_kind, folder};
@@ -30,9 +29,8 @@ const STOP_CHECK: Duration = Duration::from_millis(200);
 
 // ── Types ─────────────────────────────────
 /// How saving a find went: one saved as it was found (ADR-0031), or a mirror's picked media (ADR-0033).
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "state", rename_all = "camelCase")]
-#[ts(export)]
 pub enum Kept {
     Saving,
     Saved,

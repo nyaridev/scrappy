@@ -1,6 +1,6 @@
 # ADR-0010: Typed commands, jobs and events
 
-**Status:** Accepted; ADR-0015 adds the `library-changed` event
+**Status:** Partly superseded by ADR-0044: jobs stay, commands, events and the window's generated types go
 **Date:** 2026-11-10
 
 ## Context

@@ -7,7 +7,6 @@ use std::path::{Path, PathBuf};
 
 use rusqlite::{Connection, params};
 use serde::Serialize;
-use ts_rs::TS;
 
 use super::catalog;
 
@@ -17,35 +16,29 @@ const DAYS: i64 = 30;
 
 // ── Types ─────────────────────────────────
 /// Files and bytes under one name: a kind (`video`) or a site (`youtube`).
-#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
 pub struct Tally {
     pub name: String,
     pub files: u32,
-    #[ts(type = "number")]
     pub bytes: u64,
 }
 
 /// One calendar day in local time.
-#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
 pub struct Day {
     /// `YYYY-MM-DD`.
     pub day: String,
     pub files: u32,
-    #[ts(type = "number")]
     pub bytes: u64,
 }
 
 /// The library's numbers for Home.
-#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
 pub struct Stats {
     pub files: u32,
-    #[ts(type = "number")]
     pub bytes: u64,
     /// Most bytes first.
     pub kinds: Vec<Tally>,
@@ -56,9 +49,8 @@ pub struct Stats {
 }
 
 /// A downloaded file, for Home's recent list.
-#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
 pub struct RecentDownload {
     /// Relative to the library root, with `/` separators; also what `locate` takes.
     pub path: String,
@@ -66,10 +58,8 @@ pub struct RecentDownload {
     pub name: String,
     pub kind: String,
     pub site: Option<String>,
-    #[ts(type = "number")]
     pub bytes: u64,
     /// Unix seconds.
-    #[ts(type = "number")]
     pub downloaded_at: i64,
 }
 

@@ -1,6 +1,6 @@
 # ADR-0001: Rust core, thin Tauri shell, display-only UI
 
-**Status:** Accepted
+**Status:** Partly superseded by ADR-0044: core stays as it is, the shell and the window are one native Rust app
 **Date:** 2026-11-10
 
 ## Context

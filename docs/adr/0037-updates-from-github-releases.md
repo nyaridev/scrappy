@@ -1,6 +1,6 @@
 # ADR-0037: Updates from GitHub releases, installers only
 
-**Status:** Accepted
+**Status:** Accepted; ADR-0044 replaces Tauri's updater with our own, on the same feed and key
 **Date:** 2026-11-13
 **Amends:** ADR-0014 (no portable Windows build; releases carry signed update files)
 

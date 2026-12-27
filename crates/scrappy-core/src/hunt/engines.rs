@@ -13,7 +13,6 @@ use reqwest::header::REFERER;
 use reqwest::{Client, Url};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use ts_rs::TS;
 
 // ── Constants ─────────────────────────────
 /// The most requests one engine search makes.
@@ -23,9 +22,8 @@ const BING_PAGE: usize = 35;
 
 // ── Types ─────────────────────────────────
 /// An image search engine Hunt can read.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
 pub enum ImageEngine {
     DuckDuckGo,
     Bing,

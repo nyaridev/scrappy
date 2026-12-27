@@ -3,13 +3,11 @@
 
 // ── Imports ───────────────────────────────
 use serde::Serialize;
-use ts_rs::TS;
 
 // ── Types ─────────────────────────────────
 /// A preset, for the window's picker.
-#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
 pub struct PresetInfo {
     pub id: String,
     pub name: String,

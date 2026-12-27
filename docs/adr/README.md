@@ -1,30 +1,29 @@
 # Architecture
 
 Scrappy is a desktop app for downloading videos and media from any site, grabbing what a page streams, crawling and
-scraping images, and browsing it all. All logic lives in the Rust core crate; Tauri is a thin shell around it, and the
-React + iro-ui window only shows what Rust sends.
+scraping images, and browsing it all. All logic lives in the core crate; the app around it is a native Rust window on
+Rune and iro-ui that shows what core says and passes clicks on (ADR-0044).
 
 ## Shape
 
 ```
-crates/scrappy-core/   all logic, one module per system; never uses Tauri
+crates/scrappy-core/   all logic, one module per system; no window code
+crates/scrappy/        the window, on Rune and iro-ui: shell/, a folder per page, parts/, system/ (tray, start entry), fake/ (scenes)
 crates/scrappy-host/   native-messaging relay the browser starts (M5)
-src-tauri/             Tauri 2 shell: lib.rs (setup), window.rs, events.rs, commands/<area>.rs, capabilities/
-src/                   React 19 + iro-ui: app/ (header and title bar, views), features/<view>/, lib/backend.ts, lib/types/ (generated)
 extension/             WXT browser extension: one popup, Chrome/Brave/Edge and Firefox builds
 packs/                 built-in source packs for Hunt (lists of sites), TOML
 docs/adr/              this overview and the decisions
-scripts/               check-size.mjs, check-boundaries.mjs
+build/                 icons, the Windows installer, what the macOS and Linux packages hold
+scripts/               checks, smoke test, packaging, signing
 ```
 
 ## Modules
 
 | Module | Owns | May depend on |
 |---|---|---|
-| `scrappy-core` | every behavior: library, jobs, tools, media, grab, crawl, hunt, dedupe, vault, bridge, settings, logging | crates.io crates; never `tauri` |
-| `src-tauri` | the window, commands, capabilities, forwarding progress as events | `scrappy-core`, `tauri` |
+| `scrappy-core` | every behavior: library, jobs, tools, media, grab, crawl, hunt, dedupe, vault, bridge, settings, update, logging | crates.io crates; never `rune` or `iro-ui` |
+| `scrappy` | the window, tray and start entry; handing calls to core off the window's thread | `scrappy-core`, `iro-ui`, `rune` |
 | `scrappy-host` | relaying extension frames to the app | std, a local-socket crate; not `scrappy-core` |
-| `src/` | showing state, passing clicks on | `iro-ui`, React; Rust only through `src/lib/backend.ts` |
 | `extension/` | listing a page's media, sending a pick | WXT, React; the app only through native messaging |
 
 Inside core, modules use each other only through their `pub` API. `jobs`, `logging`, `settings` and `library` are
@@ -34,20 +33,20 @@ the base; `tools` → `media` → `grab`/`crawl`/`hunt` build on them; `vault` a
 
 | ADR | Title | Status |
 |---|---|---|
-| [0001](0001-rust-core-thin-shell-display-only-ui.md) | Rust core, thin Tauri shell, display-only UI | Accepted |
+| [0001](0001-rust-core-thin-shell-display-only-ui.md) | Rust core, thin Tauri shell, display-only UI | Partly superseded by 0044 (the shell and the window) |
 | [0002](0002-external-engines-as-managed-tools.md) | External engines as managed tools | Accepted (lists load as they come: 0030) |
 | [0003](0003-editor-safe-encoding-presets.md) | Editor-safe encoding presets | Accepted |
 | [0004](0004-library-folder-and-catalog.md) | The library folder and its catalog | Accepted (preferences in the settings file: 0034; changing the folder: 0039) |
-| [0005](0005-security-and-secrets.md) | Security and secrets | Accepted |
+| [0005](0005-security-and-secrets.md) | Security and secrets | Accepted (no web page in the window: 0044) |
 | [0006](0006-browser-extension-quick-send.md) | Browser extension: a quick-send popup over native messaging | Accepted (host registration: 0014; in-page buttons: 0035) |
 | [0007](0007-grab-page-media-discovery.md) | Grab: finding everything downloadable on a page | Accepted (depth, smallest size, duplicates: 0029; saving as found: 0031; browser only: 0032) |
 | [0008](0008-crawl-and-offline-mirror.md) | Crawl and offline mirror | Accepted (a site's files moved to Grab: 0031; media picked after the crawl: 0033) |
 | [0009](0009-hunt-source-packs-and-dedupe.md) | Hunt: source packs, query detection and duplicate removal | Partly superseded by 0013 |
-| [0010](0010-typed-commands-jobs-and-events.md) | Typed commands, jobs and events | Accepted |
-| [0011](0011-frameless-window.md) | Frameless window | Accepted |
+| [0010](0010-typed-commands-jobs-and-events.md) | Typed commands, jobs and events | Partly superseded by 0044 (jobs stay; commands, events and generated window types go) |
+| [0011](0011-frameless-window.md) | Frameless window | Superseded by 0044 |
 | [0012](0012-tool-sources-and-pinning.md) | Tool sources and pinning | Accepted (updating yt-dlp at start can be turned off: 0034) |
 | [0013](0013-hunt-web-search-and-content-images.md) | Hunt: web search and one content-image finder | Accepted (sources and limits: 0024; image search engines: 0025; sites found through image search: 0026) |
-| [0014](0014-builds-installers-and-host-registration.md) | Builds, installers and connecting the browsers | Accepted (installers only, signed updates: 0037; the extension from the release: 0040) |
+| [0014](0014-builds-installers-and-host-registration.md) | Builds, installers and connecting the browsers | Accepted (installers only, signed updates: 0037; the extension from the release: 0040; our own packaging: 0044) |
 | [0015](0015-gallery-from-the-library-folder.md) | The Gallery shows the library folder, watched live | Accepted |
 | [0016](0016-download-history-and-channel-sections.md) | The Download list is kept; a channel's lists are picked one by one | Accepted (lists load as they come: 0030) |
 | [0017](0017-download-sizes-parallel-downloads-and-speed-limit.md) | Sizes before and after, ten downloads at once, a speed limit per download | Accepted |
@@ -56,7 +55,7 @@ the base; `tools` → `media` → `grab`/`crawl`/`hunt` build on them; `vault` a
 | [0020](0020-editing-hunt-packs-in-the-app.md) | Hunt's packs are edited in the app: name, the whole web, sites added, removed or switched off | Accepted (new, removed and hidden packs: 0028) |
 | [0021](0021-gallery-folder-sidebar.md) | The Gallery's folder sidebar replaces the site filter; search runs on each key | Accepted |
 | [0022](0022-deleting-from-the-gallery.md) | Right-click Delete on Gallery files and downloaded folders, for good, after a confirmation | Accepted |
-| [0023](0023-gallery-viewer-and-player.md) | A viewer for the Gallery with arrow keys, and an in-app video and audio player streamed from Rust | Accepted |
+| [0023](0023-gallery-viewer-and-player.md) | A viewer for the Gallery with arrow keys, and an in-app video and audio player streamed from Rust | Accepted (Rune's player and copies in place of the stream: 0044) |
 | [0024](0024-hunt-sources-in-parallel.md) | Hunt lists its sources, runs four at once with each one's progress, and limits images per source | Accepted |
 | [0025](0025-hunt-image-search-engines.md) | DuckDuckGo, Bing and Yandex image search are Hunt sources, saving full-size images directly | Accepted |
 | [0026](0026-hunt-finds-sites-through-image-search.md) | A Hunt site source finds its images through Bing and DuckDuckGo image search, then reads their pages | Accepted |
@@ -69,12 +68,12 @@ the base; `tools` → `media` → `grab`/`crawl`/`hunt` build on them; `vault` a
 | [0033](0033-mirror-pages-first-media-picked-after.md) | A mirror saves its pages first; its images and videos are picked after, with a most video size | Accepted |
 | [0034](0034-preferences.md) | Preferences: subtitles and embedding, names, the start preset and quality, a proxy, each view's starting values, duplicate strictness, yt-dlp's updates | Accepted (default name by site: 0042) |
 | [0035](0035-in-page-download-buttons.md) | In-page Download buttons on YouTube, SoundCloud, X and Twitch clips, and over any page's video | Accepted (embeds, asking first: 0042; MP4 and MP3 on YouTube: 0043) |
-| [0036](0036-start-with-the-system.md) | Start with the system, minimized | Accepted (in the tray: 0038; the installer's box: 0041) |
-| [0037](0037-updates-from-github-releases.md) | Signed updates from GitHub releases; installers only | Accepted |
-| [0038](0038-close-to-the-tray.md) | Close to the tray | Accepted |
+| [0036](0036-start-with-the-system.md) | Start with the system, minimized | Accepted (in the tray: 0038; the installer's box: 0041; without Tauri's plugin: 0044) |
+| [0037](0037-updates-from-github-releases.md) | Signed updates from GitHub releases; installers only | Accepted (our own updater, same format and key: 0044) |
+| [0038](0038-close-to-the-tray.md) | Close to the tray | Accepted (Rune's tray: 0044) |
 | [0039](0039-changing-the-library-folder.md) | Changing the library folder: use another, or move it | Accepted |
 | [0040](0040-extension-files-from-the-release.md) | The extension's files from the release for this version | Accepted |
-| [0041](0041-start-with-windows-in-the-installer.md) | Start with Windows in the installer, checked | Accepted |
+| [0041](0041-start-with-windows-in-the-installer.md) | Start with Windows in the installer, checked | Accepted (our own installer: 0044) |
 | [0042](0042-extension-reads-the-page-first.md) | The extension reads the page first: the video card, sharing a sign-in, size filters, embeds, videos by site | Accepted |
 | [0043](0043-mp4-and-mp3-buttons-on-youtube.md) | MP4 and MP3 buttons on YouTube; a send can name a preset | Accepted |
 | [0044](0044-native-window-on-rune.md) | A native window in Rust, on Rune and iro-ui | Accepted |
@@ -108,7 +107,7 @@ the base; `tools` → `media` → `grab`/`crawl`/`hunt` build on them; `vault` a
 | M22 | Viewer and player natively | done |
 | M23 | Settings, first-run setup and the update strip natively | done |
 | M24 | Installers and updates, from 1.0.3 on | done |
-| M25 | Tauri and React out: docs, rules, CI | planned |
+| M25 | Tauri and React out: docs, rules, CI | done |
 | M26 | Measured improvement pass | planned |
 
 ### M15: Change the library folder in Settings
@@ -126,9 +125,8 @@ the base; `tools` → `media` → `grab`/`crawl`/`hunt` build on them; `vault` a
 - The extension is tested by its parts (socket, relay, message checks) and a hello through the real host; load it
   in Chrome and Firefox (`pnpm register-host`, then load `extension/.output/`) to try a real send.
 - Decide Scrappy's own licence before the repo goes public (the external tools are GPL; ADR-0002).
-- macOS: the overlay title bar (header padding, traffic lights) is untested until there's a Mac build (M14).
-- iro-ui 1.0.1: `TextField` lacks `box-sizing: border-box` (its slot-button math assumes it). Fix it there, then
-  drop the override in `src/styles.css`.
+- The native app is built and tested on Windows only: try the macOS and Linux packages, their title bar, tray, player
+  and update from 1.0.3 once a release has built them. macOS now needs 13; Linux needs Vulkan or OpenGL drivers.
 - Tool pins age: bump them now and then (`core.md` → How to update a tool's pin), then run the ignored install test.
 - Linux on ARM and Windows on ARM have no tool downloads yet; they use copies on `PATH`.
 - GPU encoders (NVENC, QSV, AMF, VideoToolbox) for the editor-safe re-encode (ADR-0003), after M3's `libx264`.
@@ -140,7 +138,7 @@ the base; `tools` → `media` → `grab`/`crawl`/`hunt` build on them; `vault` a
 - Linux builds need the Secret Service (`libdbus`) for the vault's key; the workflows install it.
 - Releases are unsigned: Windows SmartScreen and macOS Gatekeeper warn on first start (macOS: right-click → Open).
   Signing and notarizing need certificates (ADR-0014, Later).
-- Both workflows passed on their first run (v0.1.0 is a draft release). `pnpm/action-setup@v4` runs on a Node.js
+- The release workflow is rewritten for the native app (M24) and hasn't run yet. `pnpm/action-setup@v4` runs on a Node.js
   version GitHub has deprecated; bump it when a newer one is out.
 - A real sign-in flow (send → ask → share → download) is tested by its parts; try it once with a signed-in site
   in Chrome and Firefox.
@@ -182,7 +180,6 @@ The rules agents follow are in `.claude/rules/architecture/`:
 - `overview.md`: the modules, where new things go, and how architecture changes are made.
 - `code-organization.md`: size limits, section order and dividers.
 - `core.md`: scrappy-core's modules and how to add a system, a site, a preset or a source pack.
-- `shell.md`: thin commands, capabilities and events.
-- `frontend.md`: the display-only window and how to add a view.
+- `window.md`: the native window: threads, drawing, scenes, installers, and how to add a page.
 - `extension.md`: the popup and the host.
 - `security.md`: cookies, secrets, inputs and logs.

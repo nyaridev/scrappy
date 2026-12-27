@@ -8,7 +8,6 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
-use ts_rs::TS;
 
 use super::find::{FindKind, MAX_FINDS};
 use crate::dedupe;
@@ -24,9 +23,8 @@ const WAIT_EVERY: Duration = Duration::from_millis(500);
 
 // ── Types ─────────────────────────────────
 /// What the window asks Grab to download.
-#[derive(Debug, Clone, Deserialize, TS)]
+#[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
 pub struct GrabRequest {
     /// The page the finds are from.
     pub page_url: String,
@@ -39,9 +37,8 @@ pub struct GrabRequest {
 }
 
 /// One picked find.
-#[derive(Debug, Clone, Deserialize, TS)]
+#[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
 pub struct Pick {
     pub url: String,
     pub kind: FindKind,
@@ -49,9 +46,8 @@ pub struct Pick {
 }
 
 /// How one pick went: its download's id, or why it couldn't start.
-#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
 pub struct Picked {
     pub url: String,
     pub id: Option<JobId>,

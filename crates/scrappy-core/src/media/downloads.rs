@@ -10,7 +10,6 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use serde::{Deserialize, Serialize};
-use ts_rs::TS;
 
 use super::download::{self, Order, Saved, Taken, size_of, types_of};
 use super::download_list::DownloadList;
@@ -39,9 +38,8 @@ const EXTENSION_LIMIT: u32 = 50;
 
 // ── Types ─────────────────────────────────
 /// What the window asks to download.
-#[derive(Debug, Clone, Deserialize, TS)]
+#[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
 pub struct DownloadRequest {
     pub url: String,
     /// A preset's id.
@@ -59,9 +57,8 @@ pub struct DownloadRequest {
 }
 
 /// Where a download is.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
 pub enum DownloadState {
     Queued,
     Running,
@@ -71,9 +68,8 @@ pub enum DownloadState {
 }
 
 /// Where a download came from: the view or the extension that started it.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
 pub enum DownloadSource {
     /// The Download view; also rows kept from before sources were.
     #[default]
@@ -85,9 +81,8 @@ pub enum DownloadSource {
 }
 
 /// One download in the list. Progress arrives as job events with the same id.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
 pub struct DownloadEntry {
     pub id: JobId,
     #[serde(default)]
@@ -108,7 +103,6 @@ pub struct DownloadEntry {
     /// For a playlist or profile: the files skipped because they were saved before.
     pub skipped: Option<u32>,
     /// Bytes on disk of what it saved; `None` until it's done, and for rows kept from before sizes were.
-    #[ts(type = "number | null")]
     pub size: Option<u64>,
     /// Why it failed; on a done row, a note on how it was saved (kept without audio).
     pub error: Option<String>,

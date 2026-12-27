@@ -26,12 +26,12 @@ No accounts, no telemetry: everything stays in the library folder you pick.
 
 ## Run
 
-Needs Node 22.18+, pnpm and Rust.
+Needs Rust; the browser extension also needs Node 22.18+ and pnpm.
 
 | Launcher | Does |
 |---|---|
-| `start-dev.bat` | Opens the app with hot reload. |
-| `build.bat` | Builds the Windows app into `release\`. |
+| `start-dev.bat` | Builds and opens the app. |
+| `build.bat` | Builds the Windows installer and the extension into `release\` (needs [NSIS](https://nsis.sourceforge.io)). |
 
 Scrappy downloads yt-dlp, Deno, gallery-dl and ffmpeg itself and keeps them up to date.
 
@@ -55,8 +55,8 @@ pnpm install
 pnpm check
 ```
 
-Rust does all the work (`crates/scrappy-core/`); Tauri 2 opens the window, and the React + iro-ui window only shows
-what Rust sends. [AGENTS.md](AGENTS.md) has the commands and layout.
+Scrappy is native Rust: `crates/scrappy-core/` does all the work, and `crates/scrappy/` is the window, drawn with
+[Rune](https://github.com/anomalyco/rune) and iro-ui. [AGENTS.md](AGENTS.md) has the commands and layout.
 
 ## License
 

@@ -11,7 +11,6 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use chacha20poly1305::aead::{Aead, AeadCore, KeyInit, OsRng};
 use chacha20poly1305::{ChaCha20Poly1305, Key, Nonce};
 use serde::{Deserialize, Serialize};
-use ts_rs::TS;
 
 use super::cookie::{Cookie, remove_leftover_files};
 
@@ -34,14 +33,12 @@ pub enum KeySource {
 }
 
 /// A remembered site, for Settings.
-#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
 pub struct RememberedSite {
     pub site: String,
     pub cookies: u32,
     /// Unix seconds.
-    #[ts(type = "number")]
     pub saved_at: i64,
 }
 

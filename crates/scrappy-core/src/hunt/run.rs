@@ -19,7 +19,6 @@ use reqwest::header::CONTENT_TYPE;
 use reqwest::{Client, Url};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use ts_rs::TS;
 
 use super::content::{self, ImageKind};
 use super::engines::{self, Ask, Bases, Hit, ImageEngine};
@@ -61,9 +60,8 @@ const PAGE_TIMEOUT: Duration = Duration::from_secs(30);
 
 // ── Types ─────────────────────────────────
 /// What to hunt: a topic, a pack and the parts of it picked, the kinds of image data, and the limits.
-#[derive(Debug, Clone, Deserialize, TS)]
+#[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
 pub struct HuntRequest {
     pub query: String,
     /// The pack's id.
@@ -87,9 +85,8 @@ pub struct HuntRequest {
 }
 
 /// A hunt that started: its job, and the folder its images go to.
-#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
 pub struct HuntStarted {
     pub id: JobId,
     /// Relative to the library root.

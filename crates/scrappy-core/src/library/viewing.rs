@@ -3,7 +3,6 @@
 
 // ── Imports ───────────────────────────────
 use serde::Serialize;
-use ts_rs::TS;
 
 // ── Constants ─────────────────────────────
 const PICTURE: &[&str] = &["jpg", "jpeg", "png", "webp", "gif", "bmp", "svg", "avif", "tif", "tiff"];
@@ -12,9 +11,8 @@ const AUDIO: &[&str] = &["mp3", "m4a", "aac", "ogg", "opus", "oga", "flac", "wav
 
 // ── Types ─────────────────────────────────
 /// What the viewer does with a file.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
 pub enum MediaView {
     /// Shown whole.
     Picture,

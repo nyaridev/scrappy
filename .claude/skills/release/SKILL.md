@@ -7,20 +7,19 @@ argument-hint: <version, e.g. 1.1.0>
 # Release
 
 Cut Scrappy $ARGUMENTS. With no version given, ask for one: minor for new or changed behaviour, patch for fixes.
-Running copies update themselves from the latest published release (ADR-0037), built by
+Running copies update themselves from the latest published release (ADR-0037, ADR-0044), built by
 `.github/workflows/release.yml`.
 
-1. **Version**, the same in all four places (`Cargo.lock` follows on the next build):
+1. **Version**, the same in all three places (`Cargo.lock` follows on the next build):
    - `package.json` (`version`),
    - `extension/package.json` (`version`: the extension's zips are named after it),
-   - `Cargo.toml` (`[workspace.package] version`: the version the app reports and the updater compares),
-   - `src-tauri/tauri.conf.json` (`version`).
+   - `Cargo.toml` (`[workspace.package] version`: the version the app reports and the updater compares).
 2. **Release notes.** Every release gets them: the workflow makes the draft with an empty body. Draft them in the
    scratchpad from `git log v<previous>..HEAD`: one sentence on what the version brings, a bold-led `-` bullet per
    change a user notices (none for internal fixes), then which file to download on each system
    (`Scrappy_<version>_x64-setup.exe` on Windows, the `.dmg` on macOS, the `.AppImage` or `.deb` on Linux) and, when
    the extension changed, its `-chrome.zip` or `-firefox.zip`. Show them to the user.
-3. **Checks.** `pnpm check`, then `build.bat` for the Windows installer. Ask the user to try what the release changes
+3. **Checks.** `pnpm check`, `pnpm smoke`, then `build.bat` for the Windows installer. Ask the user to try what the release changes
    in the installed app.
 4. **Commit and tag.** Commit only the release's files as `Release <version>`. Tag it:
    `git tag -a v<version> -m "Scrappy <version>"`. No AI attribution.
@@ -29,6 +28,6 @@ Running copies update themselves from the latest published release (ADR-0037), b
    `TAURI_SIGNING_PRIVATE_KEY` secret.
 6. **Publish, only when the user asks:** put the notes on the draft and publish it:
    `gh release edit v<version> -R nyaridev/scrappy --notes-file <notes> --draft=false --latest`.
-   Check that the release has `latest.json`, a `.sig` beside each installer and the extension's zips: the updater
-   reads `latest.json` and refuses an update without a valid signature. Never mark it a pre-release: the updater only
+   Check first that the draft has `latest.json` naming all systems, the installers, `Scrappy_universal.app.tar.gz` and
+   the extension's zips: the updater reads `latest.json` and refuses a file without a valid signature. Never mark it a pre-release: the updater only
    sees the latest release.

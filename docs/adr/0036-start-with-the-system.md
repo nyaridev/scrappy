@@ -1,6 +1,6 @@
 # ADR-0036: Start with the system
 
-**Status:** Accepted (amended by ADR-0038: with "Close to tray" on, it starts hidden in the tray; by ADR-0041: the
+**Status:** Accepted (without Tauri's plugin since ADR-0044; amended by ADR-0038: with "Close to tray" on, it starts hidden in the tray; by ADR-0041: the
 Windows installer asks, checked by default, and the app takes the answer)
 **Date:** 2026-11-13
 

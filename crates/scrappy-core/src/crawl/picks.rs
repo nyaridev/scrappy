@@ -13,7 +13,6 @@ use reqwest::{Client, Response, Url};
 use serde::Deserialize;
 use tokio::io::AsyncWriteExt;
 use tokio::task::JoinSet;
-use ts_rs::TS;
 
 use super::local::local_path;
 use super::mirror::rewrite_all;
@@ -32,9 +31,8 @@ const MAX_VIDEO_MB: u32 = 100_000;
 
 // ── Types ─────────────────────────────────
 /// The media to save from a mirror.
-#[derive(Debug, Clone, Deserialize, TS)]
+#[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
 pub struct MediaRequest {
     pub site: String,
     /// Links from the mirror's media list; any other is ignored.

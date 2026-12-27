@@ -6,8 +6,8 @@ paths:
 
 # scrappy-core
 
-Everything Scrappy does lives here. It never uses Tauri: it takes plain arguments (paths, URLs, settings) and returns
-results, and reports progress through a callback the shell passes in.
+Everything Scrappy does lives here, with no window code: it takes plain arguments (paths, URLs, settings) and returns
+results, and reports progress through a callback the app passes in.
 
 ## Modules
 
@@ -24,6 +24,7 @@ results, and reports progress through a callback the shell passes in.
 | `vault` | cookies and secrets, the keychain key, temporary cookie files | 0005 |
 | `bridge` | the extension's message format, its validation, and the app's local socket | 0006 |
 | `settings` | the app settings file, the preferences and their checks | 0004, 0034 |
+| `update` | finding a newer Scrappy, downloading it, checking its signature and version, and putting it in place | 0037, 0044 |
 | `net` | the proxy every request goes through, and the HTTP clients that use it (`net::client()`, never `Client::builder()`) | 0034 |
 | `logging` | the log file and its redaction | 0005 |
 
@@ -36,10 +37,10 @@ results, and reports progress through a callback the shell passes in.
 ## How to add a system
 
 1. Write `crates/scrappy-core/src/<name>.rs` (header first), and add `pub mod <name>;` to `lib.rs`.
-2. Long work runs as a job (`jobs`), never by blocking a command. A download that shows in the Download list takes
+2. Long work runs as a job (`jobs`), never by blocking its caller. A download that shows in the Download list takes
    a slot from `Downloads`' queue (a playlist, one per video), so "Downloads at once" holds for all of them
    (ADR-0017); crawls and hunts fetch inside their own job.
-3. Types the window sees derive `Serialize`, `ts_rs::TS` with `#[ts(export)]` and `#[serde(rename_all = "camelCase")]`.
+3. The window uses core's types as they are. Only the extension's messages (`bridge`) derive `ts_rs::TS`.
 4. Add a row to the table above, and to `docs/adr/README.md` if it changes the module table there.
 
 ## How to add a site

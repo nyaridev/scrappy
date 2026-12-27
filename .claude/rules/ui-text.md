@@ -1,14 +1,12 @@
 ---
 paths:
-  - "src/**"
   - "extension/**"
   - "crates/**"
-  - "src-tauri/**"
 ---
 
 # UI text
 
-Every word the user sees: labels, titles, buttons, hints, notices, toasts, placeholders, and the error messages Rust
+Every word the user sees: labels, titles, buttons, hints, notices, toasts, placeholders, and the error messages core
 sends to the window. Nari wants it short and plain. Flavor text reads as fake and inhuman.
 
 - Write only what the user needs to act or decide: names, states, errors, and facts that change a choice ("Nothing in

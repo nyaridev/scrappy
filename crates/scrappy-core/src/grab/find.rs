@@ -6,7 +6,6 @@ use std::collections::HashMap;
 
 use reqwest::Url;
 use serde::{Deserialize, Serialize};
-use ts_rs::TS;
 
 use crate::media::Thumbnails;
 
@@ -34,9 +33,8 @@ pub const MAX_FINDS: usize = 2000;
 
 // ── Types ─────────────────────────────────
 /// What a find is.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
 pub enum FindKind {
     Video,
     Audio,
@@ -61,16 +59,14 @@ pub struct Seen {
 pub struct Found(HashMap<String, Find>);
 
 /// One downloadable thing on a page.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
 pub struct Find {
     pub url: String,
     pub kind: FindKind,
     /// The file name in the link, decoded; the host when there's none.
     pub name: String,
     /// Bytes, when the page's response said.
-    #[ts(type = "number | null")]
     pub size: Option<u64>,
 }
 

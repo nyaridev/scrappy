@@ -6,15 +6,13 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use serde::Serialize;
-use ts_rs::TS;
 
 use crate::jobs::JobId;
 
 // ── Types ─────────────────────────────────
 /// What a source is doing.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
 pub enum SourceState {
     /// Waiting for a free place, or for its turn to search.
     Waiting,
@@ -26,9 +24,8 @@ pub enum SourceState {
 }
 
 /// One source of a hunt.
-#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
 pub struct HuntSource {
     /// The image search engine, the site, or "Any site" for the web search.
     pub name: String,
@@ -44,9 +41,8 @@ pub struct HuntSource {
 }
 
 /// A hunt: its sources, and its duplicates removed once they ended.
-#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
 pub struct HuntStatus {
     pub sources: Vec<HuntSource>,
     /// Removing duplicates, after every source ended.

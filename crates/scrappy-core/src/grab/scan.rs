@@ -18,7 +18,6 @@ use futures_util::{StreamExt, stream};
 use reqwest::Url;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use ts_rs::TS;
 
 use super::find::{Find, FindKind, Found, Seen, classify};
 use super::keep::{Keeper, Kept, Wanted};
@@ -66,9 +65,8 @@ const PAGE_LINKS: &str = r#"[...document.querySelectorAll("a[href]")]
 
 // ── Types ─────────────────────────────────
 /// What to scan: a page, how far past it (ADR-0029), and whether to save finds as they're found (ADR-0031).
-#[derive(Debug, Clone, Deserialize, TS)]
+#[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
 pub struct ScanRequest {
     pub url: String,
     /// 1: the page alone; 2: also the pages it links to on its site; and so on.
@@ -85,9 +83,8 @@ pub struct ScanRequest {
 }
 
 /// What a scan found on a page.
-#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
 pub struct PageScan {
     /// The page's address once it loaded (after redirects).
     pub url: String,

@@ -3,7 +3,6 @@
 
 // ── Imports ───────────────────────────────
 use serde::Serialize;
-use ts_rs::TS;
 
 use crate::settings::Settings;
 use crate::{dedupe, media, net};
@@ -23,9 +22,8 @@ const ID: &str = match option_env!("SCRAPPY_TEST_ID") {
 
 // ── Types ─────────────────────────────────
 /// The running version and platform, shown in Settings → About.
-#[derive(Debug, Clone, Serialize, TS)]
+#[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
 pub struct AppInfo {
     pub version: String,
     pub os: String,
@@ -33,9 +31,8 @@ pub struct AppInfo {
 }
 
 /// How the window is framed, so the header knows what to draw.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
 pub enum WindowFrame {
     /// No system frame: the header is the title bar and draws its own window buttons (Windows, Linux).
     Custom,
@@ -46,19 +43,17 @@ pub enum WindowFrame {
 }
 
 /// What Scrappy's own updater is doing (ADR-0037).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
 pub enum UpdateStep {
     Checking,
     Downloading,
     Installing,
 }
 
-/// Scrappy's own version and what GitHub has (ADR-0037); the shell fills it in and the window shows it.
-#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+/// Scrappy's own version and what GitHub has (ADR-0037); the window fills it in and shows it.
+#[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
 pub struct UpdateStatus {
     pub current: String,
     /// A newer version, once a check found one.
@@ -71,7 +66,6 @@ pub struct UpdateStatus {
     /// This build can update itself: a release build. A debug build never checks.
     pub can_update: bool,
     /// When the last check finished, in Unix seconds.
-    #[ts(type = "number | null")]
     pub checked_at: Option<i64>,
 }
 

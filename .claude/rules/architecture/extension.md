@@ -43,8 +43,8 @@ Grab view ("Grab all"). A content script adds Download buttons to pages (ADR-003
   socket. It checks only the frame size (the app validates content).
 - It starts the app when no app is listening: the app beside it, or the one named in an `app-path` file beside it
   (an AppImage's copy, ADR-0014).
-- It ships inside each release build as a Tauri sidecar; the app connects the browsers to it from Settings
-  (`bridge::connect`). The browser list and the extension IDs live in `bridge/register.rs` and in
+- It ships beside the app in every installer, and has to stay beside it: connected browsers keep its path. The app
+  connects them from Settings (`bridge::connect`). The browser list and the extension IDs live in `bridge/register.rs` and in
   `scripts/register-host.mjs` (development): change both together.
 - It stays small, with no dependency on `scrappy-core`. Its socket name and frame limit copy core's; change both
   together.

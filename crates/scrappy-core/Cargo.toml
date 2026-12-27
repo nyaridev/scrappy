@@ -1,6 +1,6 @@
 [package]
 name = "scrappy-core"
-description = "Everything Scrappy does: downloads, grabbing, crawling, the library and the vault. No Tauri."
+description = "Everything Scrappy does: downloads, grabbing, crawling, the library and the vault. No window code."
 version.workspace = true
 edition.workspace = true
 repository.workspace = true

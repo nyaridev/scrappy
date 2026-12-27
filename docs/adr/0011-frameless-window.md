@@ -1,6 +1,6 @@
 # ADR-0011: Frameless window
 
-**Status:** Accepted
+**Status:** Superseded by ADR-0044, which keeps the frame each system gets
 **Date:** 2026-11-10
 
 ## Context

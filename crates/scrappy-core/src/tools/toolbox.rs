@@ -8,7 +8,6 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::SystemTime;
 
 use serde::Serialize;
-use ts_rs::TS;
 
 use super::install::{self, program_file};
 use super::manifest::{self, Tool};
@@ -17,9 +16,8 @@ use crate::jobs::{JobId, Jobs};
 
 // ── Types ─────────────────────────────────
 /// Where a tool was found.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
 pub enum ToolSource {
     /// Scrappy's own copy, in the tools folder.
     Scrappy,
@@ -29,9 +27,8 @@ pub enum ToolSource {
 }
 
 /// One tool, for the window's tool list.
-#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
 pub struct ToolStatus {
     pub tool: Tool,
     pub source: ToolSource,
@@ -47,9 +44,8 @@ pub struct ToolStatus {
 }
 
 /// An install that was started, so the window can follow its job.
-#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
 pub struct ToolJob {
     pub tool: Tool,
     pub id: JobId,

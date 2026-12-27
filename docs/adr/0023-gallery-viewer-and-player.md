@@ -1,6 +1,6 @@
 # ADR-0023: The Gallery's viewer and video player
 
-**Status:** Accepted
+**Status:** Accepted; ADR-0044 plays with Rune's player, and copies, in place of the `scrappy:` stream
 **Date:** 2026-11-12
 **Amends:** ADR-0005 (the window's CSP gets `media-src` for one app protocol) and ADR-0015 (pictures open in a
 lightbox; videos and audio opened in their app)

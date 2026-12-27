@@ -9,7 +9,6 @@ use std::time::Duration;
 use reqwest::Url;
 use serde::{Deserialize, Serialize};
 use spider::website::Website;
-use ts_rs::TS;
 
 use super::mirrors::Mirrors;
 use super::{mirror, page};
@@ -29,9 +28,8 @@ const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 
 // ── Types ─────────────────────────────────
 /// What a crawl keeps.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
 pub enum CrawlMode {
     /// The site's pages with what they need to show offline, into `Sites/<domain>/`.
     Mirror,
@@ -40,9 +38,8 @@ pub enum CrawlMode {
 }
 
 /// What to crawl and its limits. A page save uses only the link.
-#[derive(Debug, Clone, Deserialize, TS)]
+#[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
 pub struct CrawlRequest {
     pub url: String,
     pub mode: CrawlMode,
@@ -56,9 +53,8 @@ pub struct CrawlRequest {
 
 /// A crawl that started: its job, its site (a mirror's media are asked for by it), the folder it saves to, and the page
 /// to open once it's done.
-#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
 pub struct CrawlStarted {
     pub id: JobId,
     pub site: String,

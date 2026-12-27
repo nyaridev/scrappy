@@ -10,7 +10,6 @@ use std::path::{Path, PathBuf};
 
 use reqwest::Url;
 use serde::{Deserialize, Serialize};
-use ts_rs::TS;
 
 // ── Constants ─────────────────────────────
 /// The built-in packs, in the order the window lists them: each group's together.
@@ -38,9 +37,8 @@ const MAX_ID: usize = 40;
 
 // ── Types ─────────────────────────────────
 /// A source pack.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
 pub struct Pack {
     /// Its file name without `.toml`.
     pub id: String,
@@ -76,9 +74,8 @@ struct PackFile {
 }
 
 /// The packs, and the user's packs that couldn't be read.
-#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
 pub struct Packs {
     pub packs: Vec<Pack>,
     /// One line per unreadable pack: its file and why.

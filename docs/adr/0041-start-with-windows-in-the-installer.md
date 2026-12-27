@@ -1,6 +1,6 @@
 # ADR-0041: Start with Windows in the installer
 
-**Status:** Accepted
+**Status:** Accepted; the installer is our own since ADR-0044
 **Date:** 2026-11-13
 **Amends:** ADR-0036 (the installer offers the choice; the app still owns the start entry)
 

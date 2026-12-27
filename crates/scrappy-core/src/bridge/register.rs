@@ -6,7 +6,6 @@
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
-use ts_rs::TS;
 
 // ── Constants ─────────────────────────────
 const NAME: &str = "com.nyaridev.scrappy";
@@ -65,9 +64,8 @@ const BROWSERS: &[(&str, bool, &str, &str, &str)] = &[
 
 // ── Types ─────────────────────────────────
 /// Which browsers reach this app through the extension.
-#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
 pub struct HostStatus {
     /// The browsers connected to this app's host.
     pub connected: Vec<String>,

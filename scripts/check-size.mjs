@@ -8,7 +8,7 @@ import { extname, join } from "node:path";
 const WARN = 1000;
 const FAIL = 1200;
 const EXTENSIONS = new Set([".rs", ".ts", ".tsx", ".css", ".mjs"]);
-const ROOTS = ["crates", "src-tauri/src", "src", "extension/entrypoints", "extension/lib", "scripts"];
+const ROOTS = ["crates", "extension/entrypoints", "extension/lib", "scripts"];
 // Generated or built files: exempt.
 const SKIP = /(^|[/])(target|node_modules|types)([/]|$)/;
 

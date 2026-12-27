@@ -7,7 +7,6 @@ use std::collections::{BTreeSet, HashMap};
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
-use ts_rs::TS;
 
 use super::catalog;
 use super::disk::{Disk, DiskFile};
@@ -22,9 +21,8 @@ const IMAGE: &[&str] =
 
 // ── Types ─────────────────────────────────
 /// How the gallery is sorted.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
 pub enum GallerySort {
     Newest,
     Oldest,
@@ -44,9 +42,8 @@ pub struct GalleryQuery {
 }
 
 /// One file in the gallery.
-#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
 pub struct GalleryItem {
     /// Relative to the library root, with `/` separators.
     pub path: String,
@@ -54,21 +51,18 @@ pub struct GalleryItem {
     pub kind: String,
     pub site: Option<String>,
     pub user: Option<String>,
-    #[ts(type = "number")]
     pub bytes: u64,
     /// Seconds.
     pub duration: Option<f64>,
     /// When it was downloaded, or changed on disk when the catalog doesn't know it. Unix seconds.
-    #[ts(type = "number")]
     pub downloaded_at: i64,
     /// What the viewer does with it; `None`: it opens in its app (ADR-0023).
     pub view: Option<MediaView>,
 }
 
 /// A folder of the library that holds files, for the sidebar.
-#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
 pub struct GalleryFolder {
     /// Relative to the library root, with `/` separators.
     pub path: String,
@@ -78,9 +72,8 @@ pub struct GalleryFolder {
 
 /// The files that match, the kinds the library holds (for the filter) and its folders, in name
 /// order (for the sidebar).
-#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
 pub struct Gallery {
     pub items: Vec<GalleryItem>,
     pub kinds: Vec<String>,

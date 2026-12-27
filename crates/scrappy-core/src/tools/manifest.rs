@@ -3,13 +3,11 @@
 
 // ── Imports ───────────────────────────────
 use serde::{Deserialize, Serialize};
-use ts_rs::TS;
 
 // ── Types ─────────────────────────────────
 /// A tool Scrappy can download and run. FFmpeg brings ffprobe with it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
-#[ts(export)]
 pub enum Tool {
     YtDlp,
     Deno,

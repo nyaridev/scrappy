@@ -11,7 +11,6 @@ use std::sync::atomic::{AtomicU8, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use serde::Deserialize;
-use ts_rs::TS;
 
 use super::fingerprint::{fingerprint, jpeg_quality};
 use super::group::{Picture, Strictness, groups};
@@ -27,9 +26,8 @@ const MAX_WORKERS: usize = 8;
 type Fingerprint = (u64, u32, u32);
 
 /// What to look through, and how alike copies must be.
-#[derive(Debug, Clone, Deserialize, TS)]
+#[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
 pub struct DuplicateRequest {
     /// A folder relative to the library root; `None` for the whole library.
     pub folder: Option<String>,
