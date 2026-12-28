@@ -34,7 +34,7 @@ struct Deleting {
 }
 
 pub struct State {
-    search: TextEdit,
+    pub search: TextEdit,
     kind: Option<String>,
     tag: Option<String>,
     folder: Option<String>,

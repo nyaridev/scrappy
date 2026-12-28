@@ -44,6 +44,8 @@ pub struct State {
     loading: Option<oneshot::Sender<()>>,
     /// It just opened: the keyboard goes to it, or it would go to the control beside the tile that's gone.
     arrived: bool,
+    /// Another page, a menu or a question is in front of it.
+    behind: bool,
     /// Only the video shows, over the whole screen.
     full: bool,
     speeds_open: bool,
@@ -214,6 +216,28 @@ fn set_full(s: &mut App, full: bool, tx: &mut Tx) {
     }
 }
 
+/// The keyboard goes to the viewer.
+fn take_keys(s: &App, tx: &mut Tx) {
+    match &s.viewer {
+        // The page isn't there; what no control takes reaches `key` too.
+        Some(viewer) if viewer.full => tx.blur(),
+        Some(_) => tx.focus(view::PAGE, false),
+        None => {}
+    }
+}
+
+/// It just opened, or what was in front of it went. That gives the keyboard to the page's tab or a menu's button, where
+/// an arrow leaves the page.
+fn wants_keys(s: &mut App, tx: &Tx) -> bool {
+    let over = s.window_menu.is_some() || s.text_menu.is_some() || s.leaving;
+    let away = s.view != View::Gallery;
+    let Some(viewer) = &mut s.viewer else { return false };
+    let behind = away || over || viewer.speeds_open;
+    let back = std::mem::replace(&mut viewer.behind, behind) && !behind;
+    // Whoever goes along the tabs with the arrows, or picks a speed with them, goes on from there.
+    std::mem::take(&mut viewer.arrived) || back && !tx.focus_visible()
+}
+
 fn close(s: &mut App, tx: &mut Tx) {
     put_away(s);
     player::keep_sound(s);
@@ -240,6 +264,7 @@ pub fn open(s: &mut App, path: &str) {
         shows: Shows::Loading { converting: false },
         loading: None,
         arrived: true,
+        behind: false,
         full: false,
         speeds_open: false,
         seek_to: None,
@@ -256,9 +281,10 @@ pub fn pause(s: &mut App) {
     }
 }
 
-/// Keys no control took, while the viewer shows.
+/// Keys no control took, while the viewer shows and no question is in front of it.
 pub fn key(s: &mut App, event: &KeyEvent, tx: &mut Tx) -> bool {
-    let Some(viewer) = s.viewer.as_ref().filter(|_| s.view == View::Gallery) else { return false };
+    let shows = s.view == View::Gallery && !s.leaving;
+    let Some(viewer) = s.viewer.as_ref().filter(|_| shows) else { return false };
     let mods = event.mods;
     if mods.ctrl || mods.alt || mods.cmd {
         return false;
@@ -266,8 +292,11 @@ pub fn key(s: &mut App, event: &KeyEvent, tx: &mut Tx) -> bool {
     match &event.key {
         Key::Escape if viewer.full => set_full(s, false, tx),
         Key::Escape => close(s, tx),
-        Key::Left => step(s, -1),
-        Key::Right => step(s, 1),
+        Key::Left | Key::Right => {
+            step(s, if event.key == Key::Left { -1 } else { 1 });
+            // The control that had it goes with its file, and "Next" would get it: Space would skip a file.
+            take_keys(s, tx);
+        }
         key => return player::key(s, key, tx),
     }
     true
@@ -282,8 +311,8 @@ pub fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
         close(s, tx);
         return true;
     };
-    if s.viewer.as_mut().is_some_and(|viewer| std::mem::take(&mut viewer.arrived)) {
-        tx.focus(view::PAGE, false);
+    if wants_keys(s, tx) {
+        take_keys(s, tx);
     }
     player::poll(s, view, now, tx)
 }

@@ -63,7 +63,7 @@ pub struct Playing {
     speed: f32,
     pub looping: bool,
     /// It's to play, though it may still have to start.
-    on: bool,
+    pub on: bool,
     start: Start,
     step: Step,
     /// What was heard when the two were last compared.
