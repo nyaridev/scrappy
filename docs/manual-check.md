@@ -8,10 +8,11 @@ Use the real app on data of its own: `cargo run -- --data-dir C:/path/to/test`, 
 
 ## 1. Setup
 
-- [ ] With no library the window opens on "Choose a library folder". Browse opens the system's folder dialog; a typed
-      path is checked as you stop typing: "New folder.", "Can't use this folder.", or a warning for a folder that isn't
-      empty. The button says Create library, Use this folder or Use this library. Enter works.
-- [ ] A library folder that's gone says "Library not found" with its path.
+- [ ] With no library the window shows "Scrappy" with "Create a library" and "Use an existing one". Both open the
+      system's folder dialog.
+- [ ] A folder for a new library is asked about first, with a line more when it isn't empty. One that's a library already
+      is offered as it is. An existing library opens right away; a folder that isn't one offers to create it there.
+- [ ] A library folder that's gone says "Library not found" with its path, and a folder that can't be used says so.
 - [ ] While a tool is missing, "Download tools" lists yt-dlp, Deno, gallery-dl and FFmpeg with what each is for.
       Download shows each one's progress; Cancel, Skip, Continue and Try again work.
 

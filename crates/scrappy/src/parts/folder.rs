@@ -1,7 +1,8 @@
-//! Folder: the field a library folder is typed in, or filled from the system's folder picker, with what scrappy-core finds
-//! there. The first-run screen has it, and the dialog that changes the library.
+//! Folder: the system's folder picker, which the first-run screen opens, and the field a library folder is typed in or
+//! filled from it, with what scrappy-core finds there, for the dialog that changes the library.
 
 // ── Imports ───────────────────────────────
+use std::path::PathBuf;
 
 use iro_ui::rune::{El, FileDialogOptions, TextEdit, Tx};
 use iro_ui::style::Look;
@@ -31,12 +32,7 @@ pub struct State {
 
 // ── Private helpers ───────────────────────
 fn browse(_: &mut App, tx: &mut Tx) {
-    let options = FileDialogOptions { title: "Choose a library folder".into(), ..FileDialogOptions::default() };
-    tx.open_folder(options, |s: &mut App, picked, tx| match picked {
-        Ok(Some(path)) => s.folder.path = TextEdit::new(path.to_string_lossy()),
-        Ok(None) => {}
-        Err(why) => s.fail("Couldn't open the folder picker", why.to_string(), tx),
-    });
+    pick(tx, |s, path| s.folder.path = TextEdit::new(path.to_string_lossy()));
 }
 
 /// It has files in it that aren't a library's.
@@ -45,6 +41,16 @@ fn filled(found: &FolderCheck) -> bool {
 }
 
 // ── Public API ────────────────────────────
+/// Asks for a folder in the system's picker; `then` gets the one picked.
+pub fn pick(tx: &mut Tx, then: impl FnOnce(&mut App, PathBuf) + 'static) {
+    let options = FileDialogOptions { title: "Choose a library folder".into(), ..FileDialogOptions::default() };
+    tx.open_folder(options, |s: &mut App, picked, tx| match picked {
+        Ok(Some(path)) => then(s, path),
+        Ok(None) => {}
+        Err(why) => s.fail("Couldn't open the folder picker", why.to_string(), tx),
+    });
+}
+
 impl State {
     pub fn typed(&self) -> &str {
         self.path.text.trim()

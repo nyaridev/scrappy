@@ -65,7 +65,10 @@ fn the_first_run_screen_shows_until_there_is_a_library() {
 
 #[test]
 fn browse_fills_in_the_picked_folder() {
-    let mut rt = window(|s| s.library = Some(LibraryStatus::NotSet));
+    let mut rt = window(|s| {
+        pretend(s, "Library");
+        pretend_move(s, false);
+    });
     for (picked, typed) in [(None, ""), (Some("C:/path/to/media"), "C:/path/to/media")] {
         rt.click("browse");
         rt.frame(0.1);

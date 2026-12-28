@@ -5,7 +5,7 @@ mod made_up;
 // ── Imports ───────────────────────────────
 use scrappy_core::app::UpdateStep;
 use scrappy_core::jobs::{JobPhase, JobProgress};
-use scrappy_core::library::{LibraryStatus, MediaView};
+use scrappy_core::library::{FolderCheck, LibraryStatus, MediaView};
 use scrappy_core::settings::{Settings, Theme};
 use scrappy_core::tools::Tool;
 
@@ -162,21 +162,43 @@ pub const SCENES: &[Scene] = &[
         s.folder = folder::State::pretend("C:/path/to/media", Ok(folder_check(false)));
         crate::settings::pretend_move(s, false);
     }),
-    ("setup", |s| {
-        *s = app();
-        s.library = Some(LibraryStatus::NotSet);
-    }),
+    ("setup", |s| *s = unset()),
+    ("setup-dark", |s| *s = dark(unset())),
     ("setup-missing", |s| {
         *s = app();
         s.library = Some(LibraryStatus::Missing { root: "D:/Scrappy".into() });
     }),
-    ("setup-filled-dark", |s| {
-        *s = dark(app());
-        s.library = Some(LibraryStatus::NotSet);
-        s.folder = folder::State::pretend("C:/path/to/media", Ok(folder_check(false)));
+    ("setup-asking", |s| {
+        *s = unset();
+        crate::setup::pretend(s, true, Ok(folder_check(false)));
+    }),
+    ("setup-asking-dark", |s| {
+        *s = dark(unset());
+        let long = "C:\\path\\to\\a-folder-with-a-long-name\\and-another-one-inside-it\\My library".into();
+        crate::setup::pretend(s, true, Ok(FolderCheck { path: long, ..folder_check(true) }));
+    }),
+    ("setup-no-library", |s| {
+        *s = unset();
+        crate::setup::pretend(s, false, Ok(folder_check(true)));
+    }),
+    ("setup-is-library", |s| {
+        *s = unset();
+        crate::setup::pretend(s, true, Ok(FolderCheck { library: true, ..folder_check(false) }));
+    }),
+    ("setup-opening", |s| {
+        *s = unset();
+        crate::setup::pretend(s, false, Ok(FolderCheck { library: true, ..folder_check(false) }));
+    }),
+    ("setup-refused", |s| {
+        *s = unset();
+        crate::setup::pretend(s, true, Ok(FolderCheck { writable: false, ..folder_check(false) }));
     }),
     ("setup-tools", |s| {
         *s = app();
+        tools::pretend(s, some_tools(true), Vec::new());
+    }),
+    ("setup-tools-dark", |s| {
+        *s = dark(app());
         tools::pretend(s, some_tools(true), Vec::new());
     }),
     ("setup-tools-running", |s| {
@@ -214,6 +236,11 @@ pub const SCENES: &[Scene] = &[
 fn dark(mut s: App) -> App {
     s.settings.look.theme = Theme::Dark;
     s
+}
+
+/// The first start: no library yet.
+fn unset() -> App {
+    App { library: Some(LibraryStatus::NotSet), ..app() }
 }
 
 /// Settings on one of its tabs.

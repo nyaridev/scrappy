@@ -36,7 +36,7 @@ impl Confirm {
         let l = Looks::of(look.root(), node);
         let words = |node: Node, s: &str| {
             let part = l.part(node);
-            decorate(col(), &part).child(plain(&part.rest, s).wrap())
+            decorate(col(), &part).child(plain(&part.rest, s).wrap_anywhere())
         };
         let actions = l.part(Node::new(&["footer", "iro-alert-dialog-actions"]));
         let no = Button::new("Cancel").key(format!("{}-cancel", self.key)).disabled(self.busy).on_press(cancel);

@@ -81,7 +81,7 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
     window = match &s.library {
         _ if over => window.children(full),
         None => window.child(center(&look, Spinner::new().build(&*look)).key("loading")),
-        Some(_) => match setup::view(s, &look) {
+        Some(_) => match setup::view(s, &look, &mut layer) {
             Some(step) => window.child(step),
             None => window.child(motion::fold(&look, "update", update::strip(s, &look))).child(motion::page(
                 &look,
