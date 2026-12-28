@@ -1,6 +1,6 @@
 //! The window's own behavior, run without a window.
 
-use iro_ui::rune::{Env, Runtime, TitlebarAction};
+use iro_ui::rune::{Env, Key, KeyEvent, Runtime, TitlebarAction};
 
 use super::*;
 use crate::app::{Frame, View};
@@ -56,6 +56,104 @@ fn a_right_click_on_the_header_opens_the_apps_own_menu() {
     open(&mut rt);
     rt.click_by_role("menuitem", "Minimize");
     assert!(rt.state.window_act.is_some());
+}
+
+/// The left and right ends of the element with this key.
+fn ends(rt: &Runtime<App>, key: &str) -> [f32; 2] {
+    let found = rt.elements().into_iter().find(|e| e.key.as_deref() == Some(key));
+    let [x, _, w, _] = found.unwrap_or_else(|| panic!("no {key}")).rect;
+    [x, x + w]
+}
+
+#[test]
+fn the_pages_stand_in_the_windows_middle_and_touch_nothing() {
+    for frame in [Frame::Custom, Frame::Overlay, Frame::Native] {
+        for width in [820.0, 999.0, 1000.0, 1200.0, 1920.0] {
+            let mut rt = Runtime::new(App { frame, ..fake::app() }, view, (width, 780.0), Env::new(false, 1.0));
+            (0..3).for_each(|_| _ = rt.frame(0.5));
+            let [left, right] = [ends(&rt, "pages-Home")[0], ends(&rt, "pages-Gallery")[1]];
+            assert!(((left + right) / 2.0 - width / 2.0).abs() < 1.0, "{frame:?} {width}: {left} to {right}");
+            assert!(
+                ends(&rt, "home")[1] + 8.0 < left && right + 8.0 < ends(&rt, "open-Downloads")[0],
+                "{frame:?} {width}"
+            );
+            // All of it fits, so a drag on it moves nothing.
+            rt.pointer_move(left + 10.0, 24.0);
+            rt.pointer_down(left + 10.0, 24.0);
+            (1..10).for_each(|i| rt.pointer_move(left + 10.0 - 10.0 * i as f32, 24.0));
+            rt.frame(0.1);
+            assert_eq!(ends(&rt, "pages-Home")[0], left, "{frame:?} {width}");
+        }
+    }
+}
+
+#[test]
+fn pages_with_too_little_room_scroll_instead_of_covering_the_sides() {
+    let mut rt = Runtime::new(fake::app(), view, (560.0, 780.0), Env::new(false, 1.0));
+    (0..3).for_each(|_| _ = rt.frame(0.5));
+    let [left, right] = ends(&rt, "pages-scroller");
+    assert!(ends(&rt, "home")[1] < left && right < ends(&rt, "open-Downloads")[0]);
+    assert!(ends(&rt, "window-close")[1] <= 560.0);
+}
+
+#[test]
+fn a_page_opens_by_a_click_and_by_the_arrow_keys() {
+    let mut rt = window(fake::app());
+    rt.click_by_role("tab", "Grab");
+    rt.frame(0.1);
+    assert_eq!(rt.state.view, View::Grab);
+    rt.focus_by_role("tab", "Grab");
+    rt.key(KeyEvent::from(Key::Right));
+    rt.frame(0.2);
+    assert_eq!(rt.state.view, View::Scrape);
+    assert_eq!(fake::focused(&mut rt).as_deref(), Some("pages-Scrape"));
+}
+
+#[test]
+fn the_mark_glides_to_a_page_however_its_picked() {
+    // As a hand does it: moved there, seen, then pressed. All within one frame Rune skips the glide.
+    fn press(rt: &mut Runtime<App>, role: &str) {
+        let found = rt.elements().into_iter().find(|e| e.role == role && e.label.as_deref() == Some("Download"));
+        let [x, y, w, h] = found.expect("Download").rect;
+        rt.pointer_move(x + w / 2.0, y + h / 2.0);
+        rt.frame(0.016);
+        rt.pointer_down(x + w / 2.0, y + h / 2.0);
+        rt.pointer_up(x + w / 2.0, y + h / 2.0);
+    }
+    fn open_menu(rt: &mut Runtime<App>) {
+        rt.secondary_down(900.0, 24.0);
+        rt.secondary_up(900.0, 24.0);
+        rt.frame(0.5);
+    }
+    let picks: [fn(&mut Runtime<App>); 4] = [
+        |rt| press(rt, "tab"),
+        |rt| {
+            rt.focus_by_role("tab", "Home");
+            rt.key(KeyEvent::from(Key::Right));
+        },
+        |rt| {
+            open_menu(rt);
+            press(rt, "menuitem");
+        },
+        |rt| {
+            open_menu(rt);
+            // Past Maximize and Minimize.
+            for key in [Key::Down, Key::Down, Key::Down, Key::Enter] {
+                rt.key(KeyEvent::from(key));
+            }
+        },
+    ];
+    for (i, pick) in picks.into_iter().enumerate() {
+        let mut rt = window(fake::app());
+        rt.frame(0.5);
+        pick(&mut rt);
+        (0..4).for_each(|_| _ = rt.frame(0.016));
+        assert_eq!(rt.state.view, View::Download);
+        let [home, download] = [ends(&rt, "pages-Home")[0], ends(&rt, "pages-Download")[0]];
+        let elements = rt.elements();
+        let gliding = elements.iter().any(|e| e.flying && e.rect[0] > home && e.rect[0] < download);
+        assert!(gliding, "pick {i}");
+    }
 }
 
 #[test]

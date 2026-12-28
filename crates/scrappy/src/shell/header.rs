@@ -1,13 +1,11 @@
-//! Header: the mark and name (Home) and the pages at the left, Downloads, Settings and the window buttons at the right.
-//! It has no fill or line, and it's the title bar: its empty parts move the window, and a right click there opens the
-//! window's menu in the app's own look.
+//! Header: the mark and name (Home) at the left, the pages in the window's middle, Downloads, Settings and the window
+//! buttons at the right. It has no fill or line, and it's the title bar: its empty parts move the window, and a right
+//! click there opens the window's menu in the app's own look.
 
 // ── Imports ───────────────────────────────
 use iro_ui::rune::{El, Icon, Tx, icon, row, text};
 use iro_ui::style::Look;
-use iro_ui::{
-    ContextMenu, IconButton, MenuAction, MenuEntry, Segmented, SegmentedOption, SegmentedSize, headless, icons, tooltip,
-};
+use iro_ui::{ContextMenu, IconButton, MenuAction, MenuEntry, Tab, Tabs, TabsVariant, headless, icons, tooltip};
 
 use super::curtain;
 use crate::app::{self, App, Frame, View};
@@ -91,10 +89,10 @@ fn brand(s: &App, look: &Look) -> El {
 }
 
 /// The pages to switch between; none of them is picked in Downloads and Settings.
-fn pages(s: &App, look: &Look) -> El {
-    let options = PAGES.map(|view| {
-        let option = SegmentedOption::new(format!("{view:?}"), format!("{view:?}"));
-        if s.room.under(NARROW) { option } else { option.icon(icon_of(view)) }
+fn pages(s: &App, look: &Look, layer: &mut Vec<El>) -> El {
+    let tabs = PAGES.map(|view| {
+        let tab = Tab::new(format!("{view:?}"), format!("{view:?}"));
+        if s.room.under(NARROW) { tab } else { tab.icon(icon_of(view)) }
     });
     let now = format!("{:?}", s.view);
     let pick = |s: &mut App, page: &str| {
@@ -102,7 +100,15 @@ fn pages(s: &App, look: &Look) -> El {
             app::show(s, view);
         }
     };
-    Segmented::new("pages", &options, &now).size(SegmentedSize::Sm).label("Page").on_pick(pick).build(look)
+    let tabs = Tabs::new("pages", &tabs, &now).variant(TabsVariant::Nav).label("Page").on_pick(pick);
+    // They scroll when the window is too narrow for the sides and all of them.
+    tabs.build(look, layer).min_w(0.0).shrink()
+}
+
+/// One end of the header. Both take the same width, which puts what's between them in the window's middle, unless what's
+/// `inside` one needs more.
+fn side(inside: El) -> El {
+    row().grow(1.0).flex_basis(0.0).items_center().child(inside.items_center())
 }
 
 fn window_button(look: &Look, glyph: &'static Icon, label: &str, act: fn(&mut App, &mut Tx)) -> El {
@@ -159,7 +165,8 @@ fn with_menu(s: &App, look: &Look, maximized: bool, bar: El, layer: &mut Vec<El>
 // ── Public API ────────────────────────────
 /// The bar across the top of the window.
 pub fn header(s: &App, look: &Look, maximized: bool, layer: &mut Vec<El>) -> El {
-    let mut end = row().gap(px(look, "--iro-space-1")).items_center();
+    // The buttons sit as far from the window's right edge as from its top.
+    let mut end = row().gap(px(look, "--iro-space-1")).pr(px(look, "--iro-space-2"));
     if s.ready() {
         end = end.children(BUTTONS.map(|view| {
             let open = s.view == view;
@@ -187,18 +194,14 @@ pub fn header(s: &App, look: &Look, maximized: bool, layer: &mut Vec<El>) -> El 
         Frame::Overlay => px(look, "--iro-space-6") * 2.0 + px(look, "--iro-space-4"),
         _ => px(look, "--iro-space-4"),
     };
-    let left = row().gap(px(look, "--iro-space-4")).items_center().child(brand(s, look));
     let bar = row()
         .w_full()
         .h(HEIGHT)
         .items_center()
-        .justify_between()
         .gap(px(look, "--iro-space-4"))
-        .pl(start)
-        // The buttons sit as far from the window's right edge as from its top.
-        .pr(px(look, "--iro-space-2"))
-        .child(left.children(s.ready().then(|| pages(s, look))))
-        .child(end);
+        .child(side(row().pl(start).child(brand(s, look))))
+        .children(s.ready().then(|| pages(s, look, layer)))
+        .child(side(end).justify_end());
     // The system's own title bar has the system's menu.
     if s.frame == Frame::Native { bar } else { with_menu(s, look, maximized, bar.window_drag(), layer) }
 }

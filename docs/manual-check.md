@@ -18,9 +18,11 @@ Use the real app on data of its own: `cargo run -- --data-dir C:/path/to/test`, 
 
 ## 2. Window
 
-- [ ] The header is the title bar: the mark and name (Home), the six views, Downloads, Settings and the window buttons.
-      Its empty parts move the window; a double-click maximizes; a side snaps it. In a narrow window the views show their
-      icons alone.
+- [ ] The header is the title bar: the mark and name (Home) at the left, the six views in the window's middle, Downloads,
+      Settings and the window buttons at the right. Its empty parts, beside the views too, move the window; a
+      double-click maximizes; a side snaps it. In a narrow window the views show without their icons.
+- [ ] The mark behind the view's name glides to the next one on a click, an arrow key and a pick from the header's menu.
+      In Downloads and Settings none has it.
 - [ ] A right click on the header opens the app's own menu: Maximize or Restore down, Minimize, the views, Close, and Quit
       Scrappy while "Close to tray" is on.
 - [ ] Corners are round, square when maximized or snapped, with no other line around the window. Every edge resizes it
