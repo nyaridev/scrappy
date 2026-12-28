@@ -23,8 +23,8 @@ const AT_ONCE: usize = 8;
 /// How many wait: those before were scrolled past, and are asked for again when they come back.
 const WAITING: usize = 200;
 /// How many are kept, and how many go at once when it's more.
-const KEPT: usize = 600;
-const DROPPED: usize = 100;
+const KEPT: usize = 300;
+const DROPPED: usize = 50;
 /// Pictures that arrive this close together, in seconds, show together, so a full page draws a few times, not a hundred.
 const TOGETHER: f64 = 0.03;
 
