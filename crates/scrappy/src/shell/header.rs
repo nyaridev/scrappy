@@ -25,7 +25,7 @@ pub const NARROW: f32 = 1000.0;
 const PAGES: [View; 6] = [View::Home, View::Download, View::Grab, View::Scrape, View::Hunt, View::Gallery];
 const BUTTONS: [View; 2] = [View::Downloads, View::Settings];
 
-/// The app's mark, in its own color.
+/// The app's mark, drawn in the text's color.
 static MARK: Icon = Icon::svg("scrappy", include_str!("../../../../assets/brand/icon.svg"));
 
 /// The window buttons' drawings, which iro-ui's set doesn't have.
@@ -78,7 +78,7 @@ fn brand(s: &App, look: &Look) -> El {
     let name = row()
         .gap(px(look, "--iro-space-2"))
         .items_center()
-        .child(icon(&MARK, px(look, "--iro-space-5")))
+        .child(icon(&MARK, px(look, "--iro-space-5")).color(color(look, "--iro-fg")))
         .child(text("Scrappy").font(font).color(color(look, "--iro-fg")));
     // There's no Home to open during setup.
     if !s.ready() {

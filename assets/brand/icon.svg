@@ -1,3 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-label="Scrappy">
-  <g transform="translate(-628 -448) scale(6)"><g fill="none" stroke-width="22.4" stroke-linecap="round" stroke-linejoin="round" stroke="#f0876a"><path d="M132 198V214A14 14 0 0 0 146 228H234A14 14 0 0 0 248 214V198" stroke-opacity="0.4"/><path d="M190 92V170M158 140L190 172L222 140"/></g></g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>Arrow and Tray</title>
+  <desc>A download arrow over a soft tray</desc>
+  <g fill="currentColor">
+    <path d="M222.4 52A33.6 33.6 0 0 1 289.6 52V210.88L328.24 172.24A33.6 33.6 0 0 1 375.76 219.76L279.76 315.76A33.6 33.6 0 0 1 232.24 315.76L136.24 219.76A33.6 33.6 0 0 1 183.76 172.24L222.4 210.88Z"/>
+    <path fill-opacity="0.4" d="M48.4 370A33.6 33.6 0 0 1 115.6 370V418A8.4 8.4 0 0 0 124 426.4H388A8.4 8.4 0 0 0 396.4 418V370A33.6 33.6 0 0 1 463.6 370V418A75.6 75.6 0 0 1 388 493.6H124A75.6 75.6 0 0 1 48.4 418Z"/>
+  </g>
 </svg>

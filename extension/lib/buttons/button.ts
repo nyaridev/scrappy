@@ -8,8 +8,11 @@ import { type Look, lookCss } from "./looks";
 
 // ── Constants ─────────────────────────────
 // Icons as path lists: the DOM is built by hand, since pages like YouTube refuse `innerHTML` (Trusted Types).
-/** Scrappy's arrow into a tray; `~` marks a dimmed path. */
-const ARROW = ["M12 3.5v11M7.5 10.5 12 15l4.5-4.5", "~M5 16.5v1.5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-1.5"];
+/** The app's mark (`assets/brand/icon.svg`) as lines; `~` marks a dimmed path. */
+const ARROW = [
+  "M12 2.44v10.97M7.5 9.19l4.5 4.5 4.5-4.5",
+  "~M3.84 17.34v2.25a1.97 1.97 0 0 0 1.97 1.97h12.38a1.97 1.97 0 0 0 1.97-1.97v-2.25",
+];
 const SPINNER = ["M12 3a9 9 0 1 0 9 9"];
 const CHECK = ["m5 12.5 4.5 4.5L19 7.5"];
 const ALERT = ["M12 8v5", "M12 16.5v.01", "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0"];

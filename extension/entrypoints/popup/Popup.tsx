@@ -195,7 +195,7 @@ export function Popup() {
   return (
     <>
       <div className="popup-head">
-        <img className="popup-logo" src="/icon/48.png" alt="" />
+        <span className="popup-logo" />
         <span className="popup-name">Scrappy</span>
         <Button
           size="sm"

@@ -15,6 +15,8 @@ mod native {
 
     use iro_ui::rune::WindowHandle;
 
+    use crate::system::{hwnd, taskbar_icon};
+
     /// What Windows draws around the window, by attribute, each set to nothing.
     static NOTHING: [(u32, u32); 3] = [
         // DWMWA_NCRENDERING_POLICY: DWMNCRP_DISABLED
@@ -32,6 +34,7 @@ mod native {
     /// How far in from its edge the window is resized by, and how far along it a corner reaches, at 100%.
     const BAND: i32 = 5;
     const CORNER: i32 = 14;
+    const WM_SETTINGCHANGE: u32 = 0x001A;
     const WM_NCCALCSIZE: u32 = 0x0083;
     const WM_NCHITTEST: u32 = 0x0084;
     const WM_GETDPISCALEDSIZE: u32 = 0x02E4;
@@ -44,16 +47,6 @@ mod native {
     static RUNE: AtomicIsize = AtomicIsize::new(0);
     /// Minimizes the window the app's way.
     static MINIMIZE: OnceLock<Box<dyn Fn() + Send + Sync>> = OnceLock::new();
-
-    /// The window as Windows names it; 0 for none.
-    fn hwnd(window: &WindowHandle) -> isize {
-        use iro_ui::rune::raw_window_handle::RawWindowHandle;
-        let handle = window.with_raw_handle(|handle| match handle.as_raw() {
-            RawWindowHandle::Win32(handle) => handle.hwnd.get(),
-            _ => 0,
-        });
-        handle.unwrap_or(0)
-    }
 
     type IsWindowArranged = unsafe extern "system" fn(isize) -> i32;
 
@@ -134,6 +127,10 @@ mod native {
             {
                 minimize();
                 return 0;
+            }
+            // The taskbar's theme may be what changed; the message still goes on to Rune.
+            if message == WM_SETTINGCHANGE {
+                taskbar_icon::native::show(window);
             }
             if IsZoomed(window) == 0 {
                 let mut place = Rect::default();

@@ -36,7 +36,7 @@ use scrappy_core::settings::{Look, Settings, Store};
 use app::{App, Frame};
 use backend::Backend;
 use shell::{curtain, leaving};
-use system::{edge, tray, tray_menu};
+use system::{edge, taskbar_icon, tray, tray_menu};
 
 // ── Constants ─────────────────────────────
 const SIZE: (f32, f32) = (1200.0, 780.0);
@@ -116,6 +116,7 @@ fn main() {
     let app = handle.clone();
     window
         .on_window(move |window: &rune::WindowHandle| {
+            taskbar_icon::attach(window);
             if frame == Frame::Custom {
                 let app = app.clone();
                 edge::attach(window, move || app.update(curtain::minimize));

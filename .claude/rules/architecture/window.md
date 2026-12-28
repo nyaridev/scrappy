@@ -27,7 +27,7 @@ One process: the window calls `scrappy-core` directly (ADR-0044). It doesn't dec
 - `<page>/`: `mod.rs` (its state and what clicks do), `view.rs` (how it looks), `tests.rs`. `settings/` has a file per
   card; `setup.rs` the first-run screens; `tools.rs` and `update.rs` what both Settings and those show.
 - `parts/`: what several pages are made of. Look there before drawing something new. `system/`: tray, start entry,
-  window edge.
+  window edge, taskbar icon.
 - `fake/`: made-up data and the scenes.
 
 ## Drawing

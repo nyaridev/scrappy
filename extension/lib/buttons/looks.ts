@@ -17,7 +17,8 @@ button {
 button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 svg { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2;
   stroke-linecap: round; stroke-linejoin: round; }
-.dim { opacity: 0.5; }
+[data-state="idle"] svg { stroke-width: 3.15; }
+.dim { opacity: 0.4; }
 [data-state="sending"] svg { animation: spin 0.9s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .tip {
@@ -68,7 +69,6 @@ const LOOKS: Record<Look, { light: string; dark: string; shape: string }> = {
         color: rgb(255 255 255); font: 600 13px system-ui, -apple-system, "Segoe UI", sans-serif;
         box-shadow: 0 2px 10px rgb(0 0 0 / 0.35); backdrop-filter: blur(8px); }
       button:hover { background: rgb(15 15 18 / 0.92); }
-      svg { color: rgb(240 135 106); }
       .tip { top: calc(100% + 6px); bottom: auto; left: auto; right: 0; transform: none; }`,
     light: "",
     dark: "",

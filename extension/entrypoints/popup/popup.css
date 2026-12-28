@@ -28,9 +28,12 @@ body {
   align-items: center;
 }
 
+/* The mark's shape, filled with the text's color. */
 .popup-logo {
   width: var(--iro-space-5);
   height: var(--iro-space-5);
+  background: currentColor;
+  mask: url("../../../assets/brand/icon.svg") center / contain no-repeat;
 }
 
 .popup-name {

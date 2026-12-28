@@ -112,7 +112,9 @@ Use the real app on data of its own: `cargo run -- --data-dir C:/path/to/test`, 
 ## 11. Tray and one copy
 
 - [ ] The tray icon shows the window on a click; its menu has Open Scrappy, Downloads, Settings and Quit Scrappy, in
-      the app's look on Windows. Both it and the taskbar button have the coral mark, on a light bar and a dark one.
+      the app's look on Windows.
+- [ ] On Windows, switching the taskbar between light and dark in the system's settings turns the tray icon and the
+      window's taskbar button black or white, without a restart.
 - [ ] Closing keeps Scrappy in the tray, or quits it, as Settings says. Hidden, it uses no GPU and next to no CPU.
 - [ ] A second start brings the first one forward.
 - [ ] Signed in with "Start with Windows" on, it starts in the tray (minimized when "Close to tray" is off).
