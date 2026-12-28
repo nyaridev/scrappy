@@ -1,14 +1,14 @@
 //! Tempo: a sound faster or slower at its own pitch (ADR-0048), by the method known as WSOLA: the sound is cut in short
 //! pieces that overlap, taken closer together or further apart than they lie, and each moved a little to where it best
-//! continues the one before. The pieces are as long as in the speech mode of SoX's `tempo`.
+//! continues the one before. The pieces are as long as in the music mode of SoX's `tempo`.
 
 // ── Constants ─────────────────────────────
 /// The longest piece, in seconds; faster than 1× they get shorter.
-const PIECE: f64 = 0.035;
-const SHORTER: f64 = 0.33;
+const PIECE: f64 = 0.082;
+const SHORTER: f64 = 1.0;
 /// The parts of a piece that overlap the one before, and that it may move in all.
-const OVERLAP: f64 = 2.5;
-const SEARCH: f64 = 2.14;
+const OVERLAP: f64 = 7.0;
+const SEARCH: f64 = 6.0;
 
 // ── Types ─────────────────────────────────
 /// Where the samples come from: `(from, into)` fills `into` with the frames from `from` on, silence past either end.
@@ -36,6 +36,8 @@ pub struct Tempo {
     /// A piece that isn't given yet, from `given` on.
     piece: Vec<f32>,
     given: usize,
+    /// The speed it was made for: a change is heard from the next piece on.
+    pace: f64,
     /// What it's looked for in, and what it's to continue: kept, so playing allocates nothing.
     around: Vec<f32>,
     before: Vec<f32>,
@@ -106,7 +108,7 @@ impl Tempo {
                 *own = before + (*own - before) * share;
             }
         }
-        self.given = 0;
+        (self.given, self.pace) = (0, self.factor);
         self.follows = first + (from + new) as i64;
         if self.factor == 1.0 { self.at = self.follows as f64 } else { self.at += new as f64 * self.factor }
     }
@@ -124,6 +126,7 @@ impl Tempo {
             follows: 0,
             piece: Vec::new(),
             given: 0,
+            pace: 1.0,
             around: Vec::new(),
             before: Vec::new(),
         }
@@ -150,7 +153,12 @@ impl Tempo {
     /// The frame of the sound that's given next.
     pub fn at(&self) -> f64 {
         let left = (self.piece.len() / self.channels - self.given) as f64;
-        self.at - left * self.factor
+        self.at - left * self.pace
+    }
+
+    /// How fast what's given next goes.
+    pub fn pace(&self) -> f64 {
+        if self.given * self.channels < self.piece.len() { self.pace } else { self.factor }
     }
 
     /// The first and the last frame that giving `count` more may read.
@@ -268,15 +276,34 @@ mod tests {
         for speed in [1.0, 2.0, 0.25, 1.0, 1.5, 0.5, 1.75, 1.0] {
             let from = tempo.at();
             tempo.set_factor(speed);
-            out.extend(give(&mut tempo, &sound, 9_600));
-            // The piece under way, 35 ms at most, is the only one still at the speed before.
-            let went = (tempo.at() - from) / 9_600.0;
-            assert!((went - speed).abs() < 0.2 * speed.max(1.0) + 0.1, "{speed}: went at {went}");
+            assert_eq!(tempo.at(), from, "{speed}: the sound stands where it stood");
+            // The piece under way, 70 ms at most, is the only one still at the speed before.
+            out.extend(give(&mut tempo, &sound, 3_600));
+            let from = tempo.at();
+            out.extend(give(&mut tempo, &sound, 6_000));
+            let went = (tempo.at() - from) / 6_000.0;
+            assert!((went - speed).abs() < 1e-6, "{speed}: went at {went}");
         }
         assert!(measure(&out).1 < step * 1.05);
         // At normal speed again it's the sound itself.
         let at = tempo.at() as usize;
         assert_eq!(give(&mut tempo, &sound, 1_000), sound[at * 2..(at + 1_000) * 2]);
+    }
+
+    #[test]
+    fn a_sound_shorter_than_a_piece_is_heard_to_its_end() {
+        for frames in [480, 2_400, 4_800] {
+            let sound = &tone(1)[..frames * 2];
+            for speed in SPEEDS {
+                let mut tempo = Tempo::new(RATE, 2);
+                tempo.set_factor(speed);
+                let count = (frames as f64 / speed).round() as usize;
+                let out = give(&mut tempo, sound, count);
+                assert!((tempo.at() - frames as f64).abs() < 1.0 + speed, "{frames} at {speed}: {}", tempo.at());
+                let loud = (out.iter().map(|sample| sample * sample).sum::<f32>() / out.len() as f32).sqrt();
+                assert!(loud > 0.15, "{frames} at {speed}: {loud}");
+            }
+        }
     }
 
     /// Reads `SCRAPPY_SOUND`, raw 32-bit floats of two channels at 48 kHz, and writes it beside itself at every speed,

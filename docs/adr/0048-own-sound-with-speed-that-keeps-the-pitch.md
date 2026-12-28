@@ -11,8 +11,8 @@ song is silent. Its sound also follows the picture's clock, so when the picture 
 check takes the processor), the sound breaks off too. Neither can be changed from outside, and Rune is pinned at
 iro-ui's revision.
 
-Speech at another speed should sound as in Recon, whose method Nari picked by ear: SoX's `tempo -s`, which keeps the
-pitch, over FFmpeg's `atempo` and Rubber Band.
+Another speed should keep the pitch. Nari picked how it sounds by ear, on a real song and a real voice at 1.25×, 1.5× and
+2×: the music mode of SoX's `tempo` (`-m`). Recon uses the speech mode (`-s`), but that was picked for one voice at 1.1×.
 
 ## Decision
 
@@ -20,11 +20,12 @@ pitch, over FFmpeg's `atempo` and Rubber Band.
   around the place that plays: 30 seconds ahead and 12 behind, so a jump of 10 seconds needs no new start. The window
   gives them to Rune's `AudioOutput`, which asks for them as the device needs them.
 - **Speed is `media::tempo`,** a small version of the method SoX's `tempo` uses (WSOLA): pieces of the sound overlap,
-  each joined where it matches the one before best. The pieces are as long as in SoX's speech mode, and depend on the
-  speed: 35 ms divided by the speed to the power of 0.33 (never longer than 35), the overlap a 2.5th of that, the
-  search a 2.14th. It's written from the method's description; SoX's code (LGPL) isn't copied, and SoX isn't needed.
-- **At 1× the samples pass untouched.** A new speed starts at the next piece, which is joined like any other, so it's
-  heard at once and doesn't click.
+  each joined where it matches the one before best. The pieces are as long as in SoX's music mode, for every sound and
+  every speed: 82 ms divided by the speed (never longer than 82), the overlap a 7th of that, the search a 6th. It's
+  written from the method's description; SoX's code (LGPL) isn't copied, and SoX isn't needed.
+- **At 1× the samples pass untouched.** A new speed starts at the next piece, which is joined like any other, so it
+  doesn't click. The piece under way, 70 ms at most, still goes at the speed before, and counts as such: the picture
+  changes its speed when the sound is heard to.
 - **The sound leads and the picture follows.** Rune's player runs muted. They start together once both are
   there, and are compared as they play: the picture goes up to a quarter faster or slower until they agree. Far apart,
   as after another page was open, it jumps there. The sound never waits for a picture that's late.
@@ -41,6 +42,8 @@ pitch, over FFmpeg's `atempo` and Rubber Band.
 
 - **Making a copy of the file at the new speed with FFmpeg or SoX:** waits for each change of speed, and SoX would be
   another program to ship.
+- **SoX's speech mode, or one mode for voices and one for music:** its short pieces sound wrong on music and voices at
+  1.25× and more, and telling the two apart would change the sound from file to file.
 - **Rune's `AudioClip`:** holds the whole sound in memory (12 minutes at most), and raises the pitch with the speed.
 - **Waiting for Rune:** a change there reaches Scrappy only through a new iro-ui release.
 
@@ -48,4 +51,4 @@ pitch, over FFmpeg's `atempo` and Rubber Band.
 
 - One FFmpeg runs while something plays. It stops reading once enough is ahead.
 - Every sound FFmpeg reads plays, also those the system can't.
-- Speed is made for speech. Music at 0.25× and 0.5× has the slight echo this method always has.
+- At 0.25× and 0.5× there's the slight echo this method always has.

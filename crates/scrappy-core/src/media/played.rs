@@ -279,7 +279,7 @@ impl State {
         self.marks.push_back(Mark {
             output: self.given_to,
             at: self.tempo.at(),
-            speed: if on { self.tempo.factor() } else { 0.0 },
+            speed: if on { self.tempo.pace() } else { 0.0 },
         });
         if on {
             self.take(out, channels);
@@ -805,5 +805,21 @@ mod tests {
         assert!(played.is_over(at));
         played.set_looping(true);
         assert!(place(&played, &mut at).await < 1.0);
+        // The same twice as fast.
+        played.set_speed(2.0);
+        played.seek(59.8);
+        assert!(place(&played, &mut at).await > 59.7);
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        give(&played, &mut at, 9_600);
+        assert!((played.heard(at) - 0.24).abs() < 0.001, "{}", played.heard(at));
+        played.set_looping(false);
+        played.seek(59.8);
+        assert!(place(&played, &mut at).await > 59.7);
+        assert!(!played.is_over(at));
+        // It's read anew, and over only once FFmpeg is.
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        give(&played, &mut at, 9_600);
+        assert!(played.is_over(at));
+        assert_eq!(played.heard(at), 60.0);
     }
 }
