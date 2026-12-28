@@ -28,6 +28,11 @@ pitch, over FFmpeg's `atempo` and Rubber Band.
 - **The sound leads and the picture follows.** Rune's player runs muted. They start together once both are
   there, and are compared as they play: the picture goes up to a quarter faster or slower until they agree. Far apart,
   as after another page was open, it jumps there. The sound never waits for a picture that's late.
+- **The sound counts as the picture's player does.** Windows leaves out the start an MP4 is to have, so it calls the
+  first picture of most H.264 0.03 to 0.1 seconds. What it calls the first picture is compared with where ffprobe says
+  it is, and the sound is moved by the difference. A player that keeps the start needs no change.
+- **A seek goes to the exact place only.** The nearest key frame is quicker but can be 10 seconds away. While the bar is
+  dragged, the picture is sent on only once it got to a place, so a slow file shows fewer places, never a wrong one.
 - **The window's thread goes before other programs' work,** and the tools Scrappy starts go after it, except the FFmpeg
   that plays.
 - **Without FFmpeg, or when it can't read the sound,** Rune plays it as before: at 1× only.

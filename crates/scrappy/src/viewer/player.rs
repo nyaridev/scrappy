@@ -65,6 +65,8 @@ pub struct Playing {
     pub on: bool,
     start: Start,
     step: Step,
+    /// When the player says the first picture is; not a number when it was sent on before that showed.
+    first: Option<f64>,
     /// What was heard when the two were last compared.
     heard: f64,
     /// When the picture last jumped to the sound.
@@ -127,6 +129,7 @@ impl Playing {
             on: true,
             start: Start::Waits(None),
             step: Step::default(),
+            first: None,
             heard: f64::NAN,
             jumped: f64::NEG_INFINITY,
             moved: now,
@@ -148,10 +151,17 @@ impl Playing {
         at.clamp(0.0, self.duration().max(self.now.duration))
     }
 
+    /// Whether the time shown last is at the end.
+    fn is_near_end(&self) -> bool {
+        self.now.duration > END * 2.0 && self.now.time >= self.now.duration - END
+    }
+
     fn time(&self) -> f64 {
         match (self.drag, &self.player, &self.sound) {
             (Some(drag), ..) => drag.to,
             _ if self.over => self.now.duration,
+            // The player's time goes round at the file's end, before it says that it ended.
+            (_, Some(player), _) if self.is_near_end() && !self.looping && player.time() < END => self.now.duration,
             (_, Some(player), _) => player.time(),
             (_, None, Some(sound)) => sound.time(),
             _ => self.now.time,
@@ -175,6 +185,7 @@ impl Playing {
     fn seek(&mut self, at: f64) {
         let at = self.clamp(at);
         self.hold();
+        self.first.get_or_insert(f64::NAN);
         if let Some(player) = &self.player {
             player.seek(at);
         }
@@ -212,12 +223,22 @@ impl Playing {
         (self.on, self.start) = (true, Start::Waits(None));
     }
 
+    /// Lets the sound count as the picture's player does, once that showed its first picture.
+    fn count_alike(&mut self) {
+        let shown = self.player.as_ref().filter(|player| !player.is_seeking()).and_then(Player::presented_time);
+        self.first = self.first.or(shown);
+        if let Some((sound, first)) = self.sound.as_mut().zip(self.first.filter(|first| first.is_finite())) {
+            sound.count_with(first);
+        }
+    }
+
     /// Takes the sound once it's there. When it can't be read, the system's player plays it.
     fn take_sound(&mut self) {
         let Some(sound) = self.coming.as_mut().and_then(Coming::take) else { return };
         self.coming = None;
         self.sound = sound;
         if self.sound.is_some() {
+            self.count_alike();
             // It joins a picture that didn't wait for it.
             let at = self.time();
             self.hold();
@@ -295,8 +316,8 @@ impl Playing {
         let Some(at) = player.presented_time() else { return };
         let shown = Shown { at, lasts: player.frame_duration().unwrap_or_default() };
         let (heard, speed) = (sound.time(), sound.speed());
-        let round = if self.looping { self.duration() } else { 0.0 };
-        let pace = self.step.look(now, shown, heard, speed, round);
+        // The player's time goes round at the file's end, also when it doesn't repeat.
+        let pace = self.step.look(now, shown, heard, speed, self.duration());
         // A sound may stand still: it ended before its picture, or has no device.
         if std::mem::replace(&mut self.heard, heard) == heard || sound.is_over() {
             return player.set_rate(speed as f32);
@@ -320,9 +341,8 @@ impl Playing {
         let state = player.state();
         // shortcut: Rune stalls for seconds at the end of a video whose last frame is as late as its length, its time
         // back at zero; drop the second half once it ends those at once.
-        let near = self.now.duration > 0.0 && self.now.time >= self.now.duration - END;
         let moving = self.drag.is_some() || player.is_seeking() || self.looping || self.start != Start::Done;
-        let back = near && !moving && player.is_playing() && player.time() < END;
+        let back = self.is_near_end() && !moving && player.is_playing() && player.time() < END;
         // Nobody draws it, so the picture never gets there.
         let length = self.sound.as_ref().and_then(Sound::length).unwrap_or_default();
         let unseen = sound_over && now - self.step.moved() > PATIENCE && length >= self.now.duration - END;
@@ -421,12 +441,14 @@ impl Playing {
     pub fn drag(&mut self, to: f64, now: f64) {
         let to = self.clamp(to);
         self.hold();
+        self.first.get_or_insert(f64::NAN);
         self.drag.get_or_insert(Drag::at(to)).to = to;
         (self.moved, self.over) = (now, false);
     }
 
     /// Moves what the controls show on, and says whether that changed; `None` when the system can't play the file.
     pub fn advance(&mut self, now: f64, tx: &mut Tx) -> Option<bool> {
+        self.count_alike();
         self.take_sound();
         if self.player.as_ref().is_some_and(|player| matches!(player.state(), PlayerState::Failed(_))) {
             return None;

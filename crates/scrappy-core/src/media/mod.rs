@@ -29,6 +29,7 @@ pub use downloads::{
     DownloadEntry, DownloadRequest, DownloadSource, DownloadState, Downloads, Row, SaveRequest, SendError, Sent,
 };
 pub use engine::set_media_options;
+pub use inspect::first_picture;
 pub use played::{Giver, Played};
 pub use presets::{PresetInfo, presets};
 pub use probe::{ListEntry, Probe, Section};

@@ -15,6 +15,8 @@ use crate::tools;
 
 // ── Constants ─────────────────────────────
 const INSPECT_TIMEOUT: Duration = Duration::from_secs(60);
+/// A file that's opened to be played waits for it.
+const STARTS_TIMEOUT: Duration = Duration::from_secs(2);
 const CANCEL_CHECK: Duration = Duration::from_millis(200);
 
 // ── Types ─────────────────────────────────
@@ -38,11 +40,13 @@ struct Probed {
 struct Stream {
     codec_type: Option<String>,
     codec_name: Option<String>,
+    start_time: Option<String>,
 }
 
 #[derive(Deserialize)]
 struct Container {
     duration: Option<String>,
+    start_time: Option<String>,
 }
 
 // ── Private helpers ───────────────────────
@@ -58,7 +62,25 @@ fn parse(json: &str) -> Result<MediaInfo, String> {
     })
 }
 
+/// How long after its file's start the first video stream starts, in seconds.
+fn starts(json: &str) -> Option<f64> {
+    let probed: Probed = serde_json::from_str(json).ok()?;
+    let seconds = |time: Option<String>| time.and_then(|time| time.parse::<f64>().ok());
+    let file = seconds(probed.format.and_then(|format| format.start_time)).unwrap_or(0.0);
+    seconds(probed.streams.into_iter().next()?.start_time).map(|picture| picture - file)
+}
+
 // ── Public API ────────────────────────────
+/// How long after its start `file` shows its first picture, in seconds.
+pub async fn first_picture(ffprobe: &Path, file: &Path) -> Option<f64> {
+    let mut command = tools::command(ffprobe);
+    tools::prompt(&mut command);
+    command.args(["-v", "error", "-select_streams", "v:0", "-show_entries", "format=start_time:stream=start_time"]);
+    let output = tools::output(command.args(["-of", "json"]).arg(file));
+    let output = tokio::time::timeout(STARTS_TIMEOUT, output).await.ok()?.ok()?;
+    starts(&String::from_utf8_lossy(&output.stdout))
+}
+
 /// The codecs and length of `file`.
 pub(super) async fn inspect(ffprobe: &Path, file: &Path) -> Result<MediaInfo, String> {
     let mut command = tools::command(ffprobe);
@@ -134,7 +156,7 @@ pub(super) async fn encode(
 
 #[cfg(test)]
 mod tests {
-    use super::parse;
+    use super::{parse, starts};
 
     #[test]
     fn reads_codecs_and_length() {
@@ -144,5 +166,15 @@ mod tests {
         assert_eq!((info.video.as_deref(), info.audio.as_deref()), (Some("h264"), Some("aac")));
         assert_eq!(info.duration, Some(18.947483));
         assert_eq!(parse(r#"{"streams":[{"codec_type":"audio","codec_name":"mp3"}]}"#).unwrap().video, None);
+    }
+
+    #[test]
+    fn says_when_the_picture_starts_beside_the_file() {
+        let late = r#"{"streams":[{"start_time":"0.400000"}],"format":{"start_time":"0.000000"}}"#;
+        assert_eq!(starts(late), Some(0.4));
+        // Opus in a WebM starts a little before the picture.
+        let opus = r#"{"streams":[{"start_time":"0.000000"}],"format":{"start_time":"-0.007000"}}"#;
+        assert_eq!(starts(opus), Some(0.007));
+        assert_eq!(starts(r#"{"streams":[],"format":{"start_time":"0.000000"}}"#), None);
     }
 }
