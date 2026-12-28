@@ -12,6 +12,7 @@ use scrappy_core::library::MediaView;
 use scrappy_core::media::{Remake, ShownCopy};
 use scrappy_core::settings::Player as Level;
 
+use super::drag::Drag;
 use super::sound::{Coming, Sound};
 use super::step::{Pace, Shown, Step};
 use super::{Shows, State, cant, set_full};
@@ -39,8 +40,6 @@ const LANDS: f64 = 0.1;
 const STILL: f64 = 0.15;
 /// How close to its end a video counts as there, in seconds.
 const END: f64 = 0.2;
-/// A drag along the bar jumps between key frames; the exact place comes once it has rested this long, in seconds.
-const SETTLED: f64 = 0.15;
 /// A changed volume is saved once it has stayed this long, in seconds.
 const SAVED: f64 = 0.5;
 /// How long the player gets to let go of a file before it's deleted.
@@ -77,8 +76,8 @@ pub struct Playing {
     over: bool,
     /// When what the controls show last changed.
     changed: f64,
-    /// Where a drag is, and since when.
-    seeking: Option<(f64, f64)>,
+    /// The bar is held.
+    drag: Option<Drag>,
     pub now: Now,
 }
 
@@ -134,7 +133,7 @@ impl Playing {
             resting: false,
             over: false,
             changed: now,
-            seeking: None,
+            drag: None,
             now: Now { playing: true, ..Now::default() },
         }
     }
@@ -150,8 +149,8 @@ impl Playing {
     }
 
     fn time(&self) -> f64 {
-        match (self.seeking, &self.player, &self.sound) {
-            (Some((to, _)), ..) => to,
+        match (self.drag, &self.player, &self.sound) {
+            (Some(drag), ..) => drag.to,
             _ if self.over => self.now.duration,
             (_, Some(player), _) => player.time(),
             (_, None, Some(sound)) => sound.time(),
@@ -176,13 +175,30 @@ impl Playing {
     fn seek(&mut self, at: f64) {
         let at = self.clamp(at);
         self.hold();
-        (self.seeking, self.over, self.now.time) = (None, false, at);
-        self.start = Start::Waits(None);
         if let Some(player) = &self.player {
             player.seek(at);
         }
+        self.go_on_from(at);
+    }
+
+    /// Both start at `at`, where the picture was sent.
+    fn go_on_from(&mut self, at: f64) {
+        (self.drag, self.over, self.now.time) = (None, false, at);
+        self.start = Start::Waits(None);
         if let Some(sound) = &self.sound {
             sound.seek(at);
+        }
+    }
+
+    /// Sends the picture along with the bar, and goes on from there once that isn't `held` any more.
+    fn follow_bar(&mut self, held: bool) {
+        let Some(drag) = &mut self.drag else { return };
+        let (to, busy) = (drag.to, self.player.as_ref().is_some_and(Player::is_seeking));
+        if let Some((at, player)) = drag.next(busy, held).zip(self.player.as_ref()) {
+            player.seek(at);
+        }
+        if !held {
+            self.go_on_from(to);
         }
     }
 
@@ -305,7 +321,7 @@ impl Playing {
         // shortcut: Rune stalls for seconds at the end of a video whose last frame is as late as its length, its time
         // back at zero; drop the second half once it ends those at once.
         let near = self.now.duration > 0.0 && self.now.time >= self.now.duration - END;
-        let moving = self.seeking.is_some() || player.is_seeking() || self.looping || self.start != Start::Done;
+        let moving = self.drag.is_some() || player.is_seeking() || self.looping || self.start != Start::Done;
         let back = near && !moving && player.is_playing() && player.time() < END;
         // Nobody draws it, so the picture never gets there.
         let length = self.sound.as_ref().and_then(Sound::length).unwrap_or_default();
@@ -401,14 +417,12 @@ impl Playing {
         }
     }
 
-    /// Follows a drag along the bar.
+    /// The bar is at `to`: the next `advance` sends the picture there.
     pub fn drag(&mut self, to: f64, now: f64) {
         let to = self.clamp(to);
         self.hold();
-        (self.seeking, self.over) = (Some((to, now)), false);
-        if let Some(player) = &self.player {
-            player.seek_fast(to);
-        }
+        self.drag.get_or_insert(Drag::at(to)).to = to;
+        (self.moved, self.over) = (now, false);
     }
 
     /// Moves what the controls show on, and says whether that changed; `None` when the system can't play the file.
@@ -417,16 +431,13 @@ impl Playing {
         if self.player.as_ref().is_some_and(|player| matches!(player.state(), PlayerState::Failed(_))) {
             return None;
         }
-        if let Some((to, since)) = self.seeking.filter(|(_, since)| now - since >= SETTLED) {
-            self.seek(to);
-            self.moved = self.moved.max(since);
-        }
+        self.follow_bar(tx.pressing());
         let duration = self.duration();
         if let Some(sound) = self.sound.as_ref().filter(|_| !self.audio && duration != self.now.duration) {
             sound.set_round(duration);
         }
         let mut starts = false;
-        if self.on && self.seeking.is_none() {
+        if self.on && self.drag.is_none() {
             starts = self.begin(now);
             if !starts {
                 self.follow(now);
@@ -438,9 +449,9 @@ impl Playing {
         }
         let fading = self.sound.as_mut().is_some_and(|sound| sound.rest(now));
         let sought = self.player.as_ref().is_some_and(Player::is_seeking);
-        if starts {
+        if starts || sought && self.drag.is_some() {
             Wake::Player.after(tx, SOON);
-        } else if self.on || fading || sought || self.seeking.is_some() || self.coming.is_some() {
+        } else if self.on || fading || sought || self.drag.is_some() || self.coming.is_some() {
             Wake::Player.after(tx, EVERY);
         }
         // A sound's length is only a guess until it was read to its end.

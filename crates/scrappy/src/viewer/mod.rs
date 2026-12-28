@@ -3,6 +3,7 @@
 //! can't show is shown from a copy FFmpeg makes (`scrappy_core::media::shown_copy`). A blurred file shows only when it's
 //! the one that was opened, or was gone to from one (ADR-0046).
 
+mod drag;
 mod player;
 mod sound;
 mod step;
