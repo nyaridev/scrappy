@@ -44,12 +44,12 @@ fn load(s: &mut App, path: String, how: Option<Remake>) {
         },
         move |s, file, tx| {
             let Some(file) = file else { return };
-            let sound = &s.settings.player;
+            let (level, now) = (&s.settings.player, tx.clock());
             let listening = s.duplicates.as_mut().and_then(|page| page.listening.as_mut());
             let Some(copy) = listening.filter(|copy| copy.path == own) else { return };
             match file {
                 Ok((file, made)) => {
-                    let playing = Playing::start(file, made, true, how, sound, 1.0, tx.clock());
+                    let playing = Playing::start(&s.backend, (file, made), true, how, level, 1.0, now);
                     copy.shows = Shows::Playing(Box::new(playing));
                 }
                 Err(_) => cant(s, own, how),
@@ -124,7 +124,8 @@ pub fn end(s: &mut App) {
 
 /// What plays pauses: the window closed, as nothing is left to stop it with.
 pub fn pause(s: &mut App) {
-    if let Some(playing) = s.duplicates.as_ref().and_then(|page| page.listening.as_ref()?.playing()) {
+    let listening = s.duplicates.as_mut().and_then(|page| page.listening.as_mut());
+    if let Some(Listening { shows: Shows::Playing(playing), .. }) = listening {
         playing.pause();
     }
 }

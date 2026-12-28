@@ -57,7 +57,7 @@ the base; `tools` → `media` → `grab`/`crawl`/`hunt` build on them; `vault` a
 | [0020](0020-editing-hunt-packs-in-the-app.md) | Hunt's packs are edited in the app: name, the whole web, sites added, removed or switched off | Accepted (new, removed and hidden packs: 0028) |
 | [0021](0021-gallery-folder-sidebar.md) | The Gallery's folder sidebar replaces the site filter; search runs on each key | Accepted |
 | [0022](0022-deleting-from-the-gallery.md) | Right-click Delete on Gallery files and downloaded folders, for good, after a confirmation | Accepted |
-| [0023](0023-gallery-viewer-and-player.md) | A viewer for the Gallery with arrow keys, and an in-app video and audio player streamed from Rust | Accepted (Rune's player and copies in place of the stream: 0044) |
+| [0023](0023-gallery-viewer-and-player.md) | A viewer for the Gallery with arrow keys, and an in-app video and audio player streamed from Rust | Accepted (Rune's player and copies in place of the stream: 0044; its own sound: 0048) |
 | [0024](0024-hunt-sources-in-parallel.md) | Hunt lists its sources, runs four at once with each one's progress, and limits images per source | Accepted |
 | [0025](0025-hunt-image-search-engines.md) | DuckDuckGo, Bing and Yandex image search are Hunt sources, saving full-size images directly | Accepted |
 | [0026](0026-hunt-finds-sites-through-image-search.md) | A Hunt site source finds its images through Bing and DuckDuckGo image search, then reads their pages | Accepted |
@@ -78,10 +78,11 @@ the base; `tools` → `media` → `grab`/`crawl`/`hunt` build on them; `vault` a
 | [0041](0041-start-with-windows-in-the-installer.md) | Start with Windows in the installer, checked | Accepted (our own installer: 0044) |
 | [0042](0042-extension-reads-the-page-first.md) | The extension reads the page first: the video card, sharing a sign-in, size filters, embeds, videos by site | Accepted |
 | [0043](0043-mp4-and-mp3-buttons-on-youtube.md) | MP4 and MP3 buttons on YouTube; a send can name a preset | Accepted |
-| [0044](0044-native-window-on-rune.md) | A native window in Rust, on Rune and iro-ui | Accepted |
+| [0044](0044-native-window-on-rune.md) | A native window in Rust, on Rune and iro-ui | Accepted (the player's sound: 0048) |
 | [0045](0045-quitting-asks-and-cleans-up.md) | Quitting asks while something runs, and cleans up | Accepted |
 | [0046](0046-nsfw-check-and-video-tags.md) | Scrappy checks for NSFW files itself and blurs or hides them; videos keep their site's tags | Accepted |
 | [0047](0047-audio-duplicates.md) | The duplicate finder compares audio too, by the sound itself | Accepted |
+| [0048](0048-own-sound-with-speed-that-keeps-the-pitch.md) | Scrappy plays the sound itself, at any speed with its pitch kept | Accepted |
 
 ## Milestones
 
@@ -116,6 +117,7 @@ the base; `tools` → `media` → `grab`/`crawl`/`hunt` build on them; `vault` a
 | M26 | Measured improvement pass | done |
 | M27 | NSFW files blurred or hidden, videos filtered by tag | done |
 | M28 | Find duplicates in audio | done |
+| M29 | Sound at every speed with its pitch kept, the picture in step with it | done |
 
 ### M15: Change the library folder in Settings
 

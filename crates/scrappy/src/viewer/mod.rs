@@ -4,6 +4,8 @@
 //! the one that was opened, or was gone to from one (ADR-0046).
 
 mod player;
+mod sound;
+mod step;
 mod view;
 
 // ── Imports ───────────────────────────────
@@ -166,9 +168,10 @@ fn land(s: &mut App, view: MediaView, how: Option<Remake>, found: Result<Found, 
     viewer.shows = match found {
         Ok(Found::Picture(image)) => Shows::Picture(image),
         Ok(Found::File(file, copy)) => {
-            let sound = &s.settings.player;
+            let level = &s.settings.player;
             let audio = view == MediaView::Audio;
-            Shows::Playing(Box::new(player::Playing::start(file, copy, audio, how, sound, viewer.speed, tx.clock())))
+            let (speed, now) = (viewer.speed, tx.clock());
+            Shows::Playing(Box::new(Playing::start(&s.backend, (file, copy), audio, how, level, speed, now)))
         }
         Err(_) => return cant(s, view, how),
     };
@@ -248,7 +251,7 @@ pub fn open(s: &mut App, path: &str) {
 
 /// What plays pauses: the window closed and nothing is left to stop it with, or something else starts to play.
 pub fn pause(s: &mut App) {
-    if let Some(State { shows: Shows::Playing(playing), .. }) = &s.viewer {
+    if let Some(State { shows: Shows::Playing(playing), .. }) = &mut s.viewer {
         playing.pause();
     }
 }

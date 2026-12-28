@@ -11,6 +11,7 @@ mod file;
 mod gallery;
 mod inspect;
 mod listing;
+mod played;
 mod playlist;
 mod presets;
 mod probe;
@@ -20,6 +21,7 @@ mod said;
 mod shown_copy;
 mod sound;
 mod stills;
+mod tempo;
 mod thumbnail;
 
 pub use download::example_name;
@@ -27,6 +29,7 @@ pub use downloads::{
     DownloadEntry, DownloadRequest, DownloadSource, DownloadState, Downloads, Row, SaveRequest, SendError, Sent,
 };
 pub use engine::set_media_options;
+pub use played::{Giver, Played};
 pub use presets::{PresetInfo, presets};
 pub use probe::{ListEntry, Probe, Section};
 pub use probes::Probes;

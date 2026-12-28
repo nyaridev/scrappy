@@ -122,7 +122,7 @@ fn controls(s: &App, look: &Look, viewer: &State, playing: &Playing, layer: &mut
     buttons.push(el().w(VOLUME).child(volume.build(look).min_w(0.0).w_full()));
     buttons.push(speeds(look, viewer, layer));
     let again = IconButton::new(&icons::REPEAT, "Loop").key("viewer-loop").size(small);
-    let again = again.active(playing.player.looping()).on_press(player::toggle_loop);
+    let again = again.active(playing.looping).on_press(player::toggle_loop);
     buttons.push(again.build(look).keyboard_focus_only());
     if !playing.audio {
         let (corners, label) =
@@ -154,9 +154,9 @@ fn video(s: &App, look: &Look, viewer: &State, playing: &Playing, name: &str, la
         motion::fade(look, place.child(bar)).key("controls")
     });
     let radius = if viewer.full { 0.0 } else { px(look, "--iro-radius-lg") };
-    let picture = el().w_full().h_full().video(&playing.player, SurfaceFit::Fit);
+    let picture = playing.player.as_ref().map(|player| el().w_full().h_full().video(player, SurfaceFit::Fit));
     let screen = el().w_full().h_full().clip_rounded(radius).fill(color(look, "--iro-sunken"));
-    let screen = screen.role("group").label(name).child(picture).children(bar);
+    let screen = screen.role("group").label(name).children(picture).children(bar);
     let screen = screen.on_pointer_move_local(|s: &mut App, _, tx| player::moved(s, tx));
     let screen = screen.on_background_press(player::toggle).on_double_press(player::toggle_full);
     let screen = if playing.resting { screen.cursor(Cursor::Hidden) } else { screen };
