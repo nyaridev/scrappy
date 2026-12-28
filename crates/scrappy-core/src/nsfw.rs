@@ -52,6 +52,11 @@ fn library_of(settings: &Store) -> Option<PathBuf> {
     }
 }
 
+/// Whether the settings ask for the check: with "Show" nothing is hidden, so nothing is looked at.
+fn wanted(settings: &Store) -> bool {
+    settings.get().preferences.nsfw.show != NsfwShow::Show
+}
+
 fn is_video(file: &DiskFile) -> bool {
     library::kind_of(&file.path) == "video"
 }
@@ -80,7 +85,7 @@ impl Checker {
         // What couldn't be told this time, which would come up again and again.
         let mut skipped: Vec<DiskFile> = Vec::new();
         loop {
-            if settings.get().preferences.nsfw.show == NsfwShow::Show {
+            if !wanted(settings) {
                 return Ok(());
             }
             // Only in a library: reading the catalog of another folder would make one there.
@@ -94,6 +99,10 @@ impl Checker {
             let model = model.get_or_insert_with(|| Arc::new(Model::load()));
             let (start, mut scores) = (Instant::now(), Vec::new());
             for file in &left {
+                // Asked at each file: the answer may have changed while they were listed, or since the last one.
+                if !wanted(settings) {
+                    break;
+                }
                 let began = Instant::now();
                 match self.score(model, &root, file).await {
                     Some(score) => scores.push((file.clone(), score)),
@@ -190,6 +199,13 @@ mod tests {
             }
         };
         assert!(checked("Images/one.png").await);
+        // It's told right after the score is kept.
+        for _ in 0..400 {
+            if !told.lock().unwrap().is_empty() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
         assert_eq!(told.lock().unwrap().last(), Some(&0));
 
         // One that comes later, once it's woken; with "Show" it isn't looked at.
