@@ -11,7 +11,7 @@ use crate::app::App;
 use crate::format;
 use crate::parts::{Thumb, note};
 use crate::pictures::Source;
-use crate::theme::{px, words};
+use crate::theme::{px, title, words};
 
 // ── Constants ─────────────────────────────
 const PICTURE: f32 = 176.0;
@@ -29,7 +29,7 @@ pub fn view(s: &App, look: &Look, probe: &Probe, more: bool, items: bool) -> El 
     let source = probe.thumbnail.as_deref().map(|url| Source::Data(url.into()));
     let picture = row().w(PICTURE).child(Thumb::new(source, &icons::PLAY).build(s, look).w_full());
     let mut text = col().grow(1.0).min_w(0.0).gap(px(look, "--iro-space-1"));
-    text = text.child(words(look, probe.title.as_str(), "--iro-text-md", "--iro-fg").max_lines(2).selectable(true));
+    text = text.child(title(look, probe.title.as_str()).max_lines(2).selectable(true));
     text = text.child(note(look, facts).wrap());
     if items && !probe.items.is_empty() {
         let names = probe.items.iter().map(|item| words(look, item.as_str(), "--iro-text-sm", "--iro-fg-2").truncate());

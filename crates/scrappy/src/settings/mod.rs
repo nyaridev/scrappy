@@ -63,6 +63,13 @@ fn switch(look: &Look, key: &str, label: &str, on: bool, set: fn(&mut App, bool)
     Switch::new(on).key(key).label(label).on_toggle(move |s: &mut App| set(s, !on)).build(look)
 }
 
+/// The same with a line about it, under its name.
+fn switch_with(look: &Look, switch: El, about: &str) -> El {
+    // Past the switch itself, where its name starts.
+    let about = row().pl(px(look, "--iro-space-6") + px(look, "--iro-space-4")).child(note(look, about).wrap());
+    col().w_full().gap(px(look, "--iro-space-1")).items_start().child(switch).child(about)
+}
+
 fn switches(look: &Look, switches: impl IntoIterator<Item = El>) -> El {
     col().w_full().gap(px(look, "--iro-space-3")).items_start().children(switches)
 }

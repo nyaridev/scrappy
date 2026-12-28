@@ -45,7 +45,7 @@ fn options(s: &App, look: &Look) -> Vec<El> {
     let depth = fields::number(s, "grab-depth", "Depth", s.grab.depth, [1, MAX_DEPTH], |s, n| s.grab.depth = n);
     let least =
         fields::number(s, "grab-least", "Smallest (KB)", min_kb(s), [0, MAX_KB], |s, n| s.grab.min_kb = Some(n));
-    let limits = row().w_full().flex_wrap().gap(gap).items_center();
+    let limits = row().w_full().flex_wrap().gap(gap).items_end();
     let limits = limits.child(field("Depth", depth.disabled(locked).build(look)));
     let limits = limits.child(field("Smallest (KB)", least.step(5.0).build(look)));
     let save = Switch::new(s.grab.save).key("grab-save").label("Download as found");
@@ -56,8 +56,9 @@ fn options(s: &App, look: &Look) -> Vec<El> {
         if locked { dedupe } else { dedupe.on_toggle(move |s: &mut App| s.grab.remove_duplicates = Some(!on)) }
             .build(look)
     });
-    let switches = row().w_full().flex_wrap().gap(px(look, "--iro-space-5")).items_center();
-    let mut parts = vec![limits, switches.child(save.build(look)).children(dedupe)];
+    // In the middle of the fields' height, beside them.
+    let switches = row().h(px(look, "--iro-control-md")).pl(gap / 2.0).gap(px(look, "--iro-space-5")).items_center();
+    let mut parts = vec![limits.child(switches.child(save.build(look)).children(dedupe))];
     if s.grab.save {
         // Streams go through yt-dlp, so they're picked.
         let kinds = KINDS.iter().filter(|look| look.kind != FindKind::Stream).map(|look| fields::Toggle {

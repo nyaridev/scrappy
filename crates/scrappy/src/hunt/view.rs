@@ -7,8 +7,8 @@ use std::rc::Rc;
 use iro_ui::rune::{El, TextEdit, col, el, row};
 use iro_ui::style::Look;
 use iro_ui::{
-    BannerTone, Button, Checkbox, Collapsible, CollapsibleTone, IconButton, IconSize, SelectOption, TextField, Variant,
-    icons,
+    BannerTone, Button, Checkbox, Collapsible, CollapsibleTone, Field, IconButton, IconSize, SelectOption, TextField,
+    Variant, icons,
 };
 use scrappy_core::hunt::Pack;
 
@@ -56,7 +56,7 @@ fn top(s: &App, look: &Look, layer: &mut Vec<El>) -> El {
     let edit = IconButton::new(&icons::PENCIL, "Edit packs").size(IconSize::Md).key("edit-packs");
     let edit = edit.disabled(locked || s.hunt.packs.is_none()).on_press(packs::open).build(look);
     let pack = pack.disabled(locked || options.is_empty()).build(look, layer);
-    let field = |label: &str, control: El| col().gap(gap).child(note(look, label)).child(control);
+    let field = |label: &str, control: El| Field::new(label).build(look, &[], |_, _| control);
     let line = row().w_full().gap(px(look, "--iro-space-4")).items_end();
     let line = line.child(field("Topic", topic).grow(1.0).min_w(0.0));
     let line = line.child(field("Pack", row().gap(gap).items_center().child(pack).child(edit)));
@@ -174,7 +174,7 @@ pub fn view(s: &App, look: &Rc<Look>, layer: &mut Vec<El>) -> El {
                 fields::flip(&mut s.hunt.kinds, *kind);
             }
         });
-        inside.push(col().w_full().gap(px(&**look, "--iro-space-2")).child(note(&**look, "Image kinds")).child(kinds));
+        inside.push(Field::new("Image kinds").build(&**look, &[], |_, _| kinds));
         inside.push(limits(s, look, &setup));
         inside.push(actions(s, look, &setup));
     }

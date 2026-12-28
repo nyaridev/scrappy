@@ -92,7 +92,7 @@ fn actions(s: &App, look: &Look, probe: &Probe) -> El {
         left = left.child(stop_button(s, id).build(look));
     }
     if let Some(video) = probe.video.clone() {
-        let only = Button::new("Just this video").key("just-this").variant(Variant::Ghost);
+        let only = Button::new("Just this video").key("just-this");
         left = left.child(
             only.on_press(move |s: &mut App| {
                 s.download.link = TextEdit::new(video.as_str());
@@ -119,16 +119,14 @@ fn actions(s: &App, look: &Look, probe: &Probe) -> El {
 fn latest(s: &App, look: &Look) -> Option<El> {
     let own = s.downloads.entries.iter().filter(|entry| entry.source == DownloadSource::Download);
     let latest: Vec<&DownloadEntry> = own.take(LATEST).collect();
-    let title = match latest.len() {
-        0 => return None,
-        1 => "Last download".into(),
-        n => format!("Last {n} downloads"),
-    };
+    if latest.is_empty() {
+        return None;
+    }
     let all = Button::new("All downloads").key("all-downloads").size(Size::Sm).variant(Variant::Ghost);
     let all = all.on_press(|s: &mut App| app::show(s, View::Downloads)).build(look);
-    let rows = latest.into_iter().map(|entry| queue::line(s, look, entry));
+    let rows = latest.into_iter().map(|entry| queue::line(s, look, entry, 2));
     let list = col().w_full().role("list").label("Downloads").children(rows);
-    let head = head(look, SectionTitle::new(title).icon(&icons::HISTORY), Some(all));
+    let head = head(look, SectionTitle::new("Recent").icon(&icons::HISTORY), Some(all));
     Some(col().w_full().gap(px(look, "--iro-space-1")).child(head).child(list))
 }
 

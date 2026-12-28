@@ -31,7 +31,7 @@ fn key(view: View) -> String {
 pub fn scrolling(s: &App, look: &Look, view: View, widest: f32, parts: Vec<El>) -> El {
     let gap = px(look, "--iro-space-4");
     let column =
-        col().w_full().max_w(widest + gap * 2.0).px(gap).pt(px(look, "--iro-space-2")).pb(px(look, "--iro-space-8"));
+        col().w_full().max_w(widest + gap * 2.0).px(gap).pt(px(look, "--iro-space-2")).pb(px(look, "--iro-space-6"));
     scroller(s, view).items_center().child(column.gap(gap).children(parts))
 }
 

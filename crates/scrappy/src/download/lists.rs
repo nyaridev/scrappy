@@ -55,7 +55,7 @@ fn card(s: &App, look: &Look, list: &List) -> El {
     let open = open.label(format!("Choose from {}", list.title)).disabled(list.entries.is_empty());
     let open = open.on_press(move |s: &mut App| s.download.picker = Some(picker::State::new(url.clone())));
     let text = col().grow(1.0).min_w(0.0);
-    let text = text.child(words(look, list.title, "--iro-text-md", "--iro-fg").truncate());
+    let text = text.child(words(look, list.title, "--iro-text-sm", "--iro-fg").truncate());
     let text = text.child(note(look, picked(s, list)).truncate());
     let switch = s.download.has_sections().then(|| {
         let switch = Switch::new(on).key(format!("switch-{own}")).size(SwitchSize::Sm);

@@ -8,9 +8,8 @@ use iro_ui::{Button, Field, ProgressBar, Property, PropertyList, Segmented, Segm
 use scrappy_core::app::UpdateStep;
 use scrappy_core::settings::Theme;
 
-use super::{section, switch, switches};
+use super::{section, switch, switch_with, switches};
 use crate::app::App;
-use crate::parts::note;
 use crate::preferences::{set_look, set_preferences};
 use crate::theme::{px, words};
 use crate::update;
@@ -42,8 +41,7 @@ fn appearance(s: &App, look: &Look) -> El {
     let native = switch(look, "native-frame", "Use the system title bar", own.native_frame, |s, on| {
         set_look(s, |look| look.native_frame = on);
     });
-    let native = col().w_full().gap(px(look, "--iro-space-1")).items_start().child(native);
-    let native = native.child(note(look, "Applies after a restart."));
+    let native = switch_with(look, native, "Applies after a restart.");
     section(look, "Look", &icons::PALETTE, None, vec![theme, switches(look, [liquid, native])])
 }
 
@@ -75,25 +73,21 @@ fn updates(s: &App, look: &Look) -> El {
 pub fn view(s: &App, look: &Look) -> [El; 2] {
     let all = &s.settings.preferences;
     let facts = [Property::new("Version", s.update.status.current.as_str()).mono(), Property::new("System", SYSTEM)];
+    let check = switch(look, "check-for-updates", "Check for updates", all.check_updates, |s, on| {
+        set_preferences(s, move |all| all.check_updates = on);
+    });
+    let start = switch(look, "start-with-system", START, all.start_with_system, |s, on| {
+        set_preferences(s, move |all| all.start_with_system = on);
+    });
+    let tray = switch(look, "close-to-tray", TRAY, all.close_to_tray, |s, on| {
+        set_preferences(s, move |all| all.close_to_tray = on);
+    });
+    let place = if all.close_to_tray { "Opens in the tray." } else { "Opens minimized." };
     let options = [
-        switch(look, "check-for-updates", "Check for updates", all.check_updates, |s, on| {
-            set_preferences(s, move |all| all.check_updates = on);
-        }),
-        switch(look, "start-with-system", START, all.start_with_system, |s, on| {
-            set_preferences(s, move |all| all.start_with_system = on);
-        }),
-        switch(look, "close-to-tray", TRAY, all.close_to_tray, |s, on| {
-            set_preferences(s, move |all| all.close_to_tray = on);
-        }),
+        switch_with(look, check, "At start and every 6 hours."),
+        switch_with(look, start, place),
+        switch_with(look, tray, "Quit from the tray icon's menu."),
     ];
-    let place = if all.close_to_tray { "in the tray" } else { "minimized" };
-    let quit = if all.close_to_tray { " Quit from the tray icon's menu." } else { "" };
-    let hint = format!("Checks at start and every 6 hours. {START} opens Scrappy {place}.{quit}");
-    let parts = vec![
-        PropertyList::new("about", &facts).build(look),
-        updates(s, look),
-        switches(look, options),
-        note(look, hint).wrap(),
-    ];
+    let parts = vec![PropertyList::new("about", &facts).build(look), updates(s, look), switches(look, options)];
     [appearance(s, look), section(look, "About", &icons::INFO, None, parts)]
 }

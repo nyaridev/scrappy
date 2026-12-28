@@ -53,6 +53,11 @@ pub const SCENES: &[Scene] = &[
     ("home-empty", |s| {
         *s = app();
         s.home.stats.as_mut().expect("the numbers").files = 0;
+        s.downloads.entries.clear();
+    }),
+    ("home-quiet", |s| {
+        *s = app();
+        s.downloads.entries.clear();
     }),
     ("download", |s| *s = checked(video(), false)),
     ("download-start", |s| *s = App { view: View::Download, ..app() }),

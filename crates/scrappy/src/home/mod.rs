@@ -1,4 +1,4 @@
-//! Home: the library at a glance: its totals over the last 30 days per day, the latest downloads as tiles, and what
+//! Home: what's being downloaded now and the latest files, under the library's totals; then the last 30 days, and what
 //! types and sites it holds.
 
 // ── Imports ───────────────────────────────
@@ -11,9 +11,11 @@ use iro_ui::{
 use scrappy_core::library::{self, Day, RecentDownload, Stats};
 
 use crate::app::{self, App, View};
+use crate::downloads::queue;
 use crate::format;
+use crate::motion;
 use crate::parts::room::tiles;
-use crate::parts::{card, head, kind, note};
+use crate::parts::{card, head, kind, no_downloads, note};
 use crate::shell::center;
 use crate::shell::page::{WIDE, scrolling};
 use crate::theme::px;
@@ -23,11 +25,15 @@ mod tile;
 
 // ── Constants ─────────────────────────────
 const RECENT: u32 = 8;
+/// How many running downloads it lists; the rest are a click away.
+const ACTIVE: usize = 4;
 const TOP_SITES: usize = 6;
 const WEEK: usize = 7;
 /// Read again at most this often, in seconds: a grab of a thousand files ends a thousand times.
 const RELOAD_EVERY: f64 = 1.0;
 const TILE: f32 = 240.0;
+/// A window narrower than this has the numbers in two rows.
+const NARROW: f32 = 640.0;
 const CHART: f32 = 150.0;
 
 // ── Types ─────────────────────────────────
@@ -73,17 +79,41 @@ fn load(s: &mut App) {
     );
 }
 
+/// The library's numbers, each with its size under it.
 fn totals(s: &App, look: &Look, stats: &Stats) -> El {
     let gap = px(look, "--iro-space-4");
-    let stat = |icon, label: &str, value: String| Stat::new(label, value).icon(icon).plain();
-    let ([today, week], days) =
-        ([1, WEEK].map(|n| total(&stats.days[stats.days.len().saturating_sub(n)..])), &stats.days);
+    let [today, week, month] =
+        [1, WEEK, stats.days.len()].map(|n| total(&stats.days[stats.days.len().saturating_sub(n)..]));
+    let stat = |icon, label: &str, (files, bytes): (u64, u64)| {
+        Stat::new(label, format::number(files)).icon(icon).hint(format::bytes(bytes)).plain().build(look)
+    };
     let cells = vec![
-        stat(&icons::FILE, "Files", format::number(stats.files.into())).build(look),
-        stat(&icons::FOLDER, "Size", format::bytes(stats.bytes)).build(look),
-        stat(&icons::SUN, "Today", format::number(today.0)).hint(format::bytes(today.1)).build(look),
-        stat(&icons::CALENDAR, "Last 7 days", format::number(week.0)).hint(format::bytes(week.1)).build(look),
+        stat(&icons::FOLDER, "Library", (stats.files.into(), stats.bytes)),
+        stat(&icons::SUN, "Today", today),
+        stat(&icons::CLOCK, "Last 7 days", week),
+        stat(&icons::CALENDAR, "Last 30 days", month),
     ];
+    let columns = if s.room.under(NARROW) { 2 } else { 4 };
+    card(look, vec![tiles(columns, (gap, gap), cells)])
+}
+
+/// What's running and waiting, as the Downloads page shows it.
+fn active(s: &App, look: &Look) -> Option<El> {
+    let busy = s.downloads.busy();
+    if busy == 0 {
+        return None;
+    }
+    let more = if busy > ACTIVE { format!("{} more", busy - ACTIVE) } else { "All downloads".into() };
+    let all = Button::new(more).key("home-downloads").size(Size::Sm).variant(Variant::Ghost);
+    let all = all.on_press(|s: &mut App| app::show(s, View::Downloads)).build(look);
+    let rows = s.downloads.active().take(ACTIVE).map(|entry| queue::line(s, look, entry, 1));
+    let list = col().w_full().role("list").label("Downloading now").children(rows);
+    let title = SectionTitle::new("Downloading now").icon(&icons::TRAY_IN);
+    Some(card(look, vec![head(look, title, Some(all)), list]))
+}
+
+fn month(s: &App, look: &Look, stats: &Stats) -> El {
+    let days = &stats.days;
     let month = total(days);
     let facts = format::facts([Some(format::count(month.0, "file", false)), Some(format::bytes(month.1))]);
     let chart = BarChart::new(
@@ -94,7 +124,7 @@ fn totals(s: &App, look: &Look, stats: &Stats) -> El {
     );
     let chart = chart.height(CHART).active(s.home.day).on_active(|s: &mut App, day| s.home.day = day);
     let title = SectionTitle::new("Last 30 days").icon(&icons::CALENDAR);
-    card(look, vec![tiles(4, (gap, gap), cells), head(look, title, Some(note(look, facts))), chart.build(look)])
+    card(look, vec![head(look, title, Some(note(look, facts))), chart.build(look)])
 }
 
 fn recent(s: &App, look: &Look) -> El {
@@ -162,17 +192,23 @@ pub fn view(s: &App, look: &Look) -> El {
         let failed = EmptyState::new("Couldn't read the library").icon(&icons::ALERT_CIRCLE).text(why.as_str());
         return center(look, failed.build(look));
     }
+    // A new library's first download shows before its first file does.
+    let active = active(s, look);
     let Some(stats) = &s.home.stats else {
         return center(look, Spinner::new().build(look));
     };
-    if stats.files == 0 {
-        return center(look, EmptyState::new("No downloads yet").icon(&icons::HOME).build(look));
+    if stats.files == 0 && active.is_none() {
+        return center(look, no_downloads(look));
     }
     let gap = px(look, "--iro-space-4");
-    let beside = row().w_full().gap(gap).items_stretch().child(types(s, look, stats).grow(1.0));
+    let types = (stats.files > 0).then(|| types(s, look, stats).grow(1.0));
+    let beside = row().w_full().gap(gap).items_stretch().children(types);
     let beside = beside.children((!stats.sites.is_empty()).then(|| sites(s, look, stats).grow(1.0)));
     let recent = (!s.home.recent.is_empty()).then(|| recent(s, look));
-    let parts = [Some(totals(s, look, stats)), recent, Some(beside)].into_iter().flatten().collect();
+    // It opens and closes over the files, so they don't jump. Its room under it goes with it.
+    let active = motion::fold(look, "home-active", active.map(|active| col().w_full().pb(gap).child(active)));
+    let first = col().w_full().child(active).children(recent);
+    let parts = vec![totals(s, look, stats), first, month(s, look, stats), beside];
     scrolling(s, look, View::Home, WIDE, parts)
 }
 

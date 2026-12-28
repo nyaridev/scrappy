@@ -41,9 +41,15 @@ impl State {
         self.entries.iter().find(|entry| entry.id == id)
     }
 
+    /// Those that run or wait, the ones that run first.
+    pub fn active(&self) -> impl Iterator<Item = &DownloadEntry> {
+        let all = |state| self.entries.iter().filter(move |entry| entry.state == state);
+        all(DownloadState::Running).chain(all(DownloadState::Queued))
+    }
+
     /// How many still run or wait.
     pub fn busy(&self) -> usize {
-        self.entries.iter().filter(|e| matches!(e.state, DownloadState::Running | DownloadState::Queued)).count()
+        self.active().count()
     }
 
     /// Takes the list as scrappy-core has it, oldest first.

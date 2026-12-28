@@ -16,7 +16,7 @@ use crate::format;
 use crate::motion;
 use crate::parts::files;
 use crate::parts::note;
-use crate::theme::{color, px, words};
+use crate::theme::{color, px, title, words};
 
 // ── Constants ─────────────────────────────
 /// How wide an audio file's card gets, and the controls over a video.
@@ -101,15 +101,15 @@ fn controls(s: &App, look: &Look, viewer: &State, playing: &Playing, layer: &mut
     let (play, label) = if now.playing { (&icons::PAUSE, "Pause") } else { (&icons::PLAY, "Play") };
     let mut buttons = vec![
         act(look, play, label, "Space", small, player::toggle),
-        act(look, &icons::SKIP_BACK, "Back 10 seconds", "J", small, |s: &mut App| player::jump(s, -JUMP)),
+        act(look, &icons::REWIND, "Back 10 seconds", "J", small, |s: &mut App| player::jump(s, -JUMP)),
     ];
     if !playing.audio {
-        let (back, on) = (&icons::CHEVRON_LEFT, &icons::CHEVRON_RIGHT);
+        let (back, on) = (&icons::SKIP_BACK, &icons::SKIP_FORWARD);
         buttons.push(act(look, back, "Previous frame", ",", small, |s: &mut App| player::frame(s, -1)));
         buttons.push(act(look, on, "Next frame", ".", small, |s: &mut App| player::frame(s, 1)));
     }
     buttons
-        .push(act(look, &icons::SKIP_FORWARD, "Forward 10 seconds", "L", small, |s: &mut App| player::jump(s, JUMP)));
+        .push(act(look, &icons::FAST_FORWARD, "Forward 10 seconds", "L", small, |s: &mut App| player::jump(s, JUMP)));
     let time = format!("{} / {}", format::duration(now.time), format::duration(now.duration));
     let time = words(look, time, "--iro-text-xs", "--iro-fg-2").font_features([(*b"tnum", 1)]);
     buttons.push(el().pl(gap).child(time));
@@ -200,7 +200,7 @@ pub fn view(s: &App, look: &Rc<Look>, layer: &mut Vec<El>) -> Option<El> {
     let (at, count) = place(s, &viewer.path)?;
     let (gap, pad) = (px(look, "--iro-space-2"), px(look, "--iro-space-4"));
     let name = viewer.path.rsplit('/').next().unwrap_or(&viewer.path);
-    let title = words(look, name, "--iro-text-md", "--iro-fg").truncate().selectable(true);
+    let title = title(look, name).truncate().selectable(true);
     let md = IconSize::Md;
     let (open, show) = (viewer.path.clone(), viewer.path.clone());
     let open = move |s: &mut App| {

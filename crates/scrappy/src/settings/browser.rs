@@ -97,7 +97,7 @@ fn site(s: &App, look: &Look, site: &RememberedSite) -> El {
     let gap = px(look, "--iro-space-3");
     let count = if site.cookies == 1 { "1 cookie".into() } else { format!("{} cookies", site.cookies) };
     let when = format::when(site.saved_at, format::now(), s.clock_24.get());
-    let name = words(look, site.site.as_str(), "--iro-text-md", "--iro-fg").truncate();
+    let name = words(look, site.site.as_str(), "--iro-text-sm", "--iro-fg").truncate();
     let (press, menu) = (site.site.clone(), site.site.clone());
     let button = Button::new(FORGET).key(format!("forget-{press}")).size(Size::Sm).variant(Variant::Ghost);
     let button = button.on_press(move |s: &mut App| forget(s, press.clone())).build(look);

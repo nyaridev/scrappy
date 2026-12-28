@@ -23,7 +23,7 @@ use super::room::tiles;
 use super::{fields, files, note};
 use crate::app::App;
 use crate::format;
-use crate::theme::{px, words};
+use crate::theme::{self, px};
 
 pub use look::{KINDS, look_of};
 pub use status::solid;
@@ -262,7 +262,7 @@ fn filters(s: &App, look: &Look, owner: Owner, layer: &mut Vec<El>) -> El {
 pub fn heading(look: &Look, title: &str, busy: bool, facts: String, stop: Option<El>) -> El {
     let space = |n: u8| px(look, &format!("--iro-space-{n}"));
     let facts_line = line().gap(space(2)).items_center().children(busy.then(|| Spinner::new().build(look)));
-    let title = words(look, title, "--iro-text-md", "--iro-fg").truncate();
+    let title = theme::title(look, title).truncate();
     let text = col().grow(1.0).min_w(0.0).gap(space(1)).child(title);
     let text = text.child(facts_line.child(note(look, facts).truncate()));
     line().w_full().gap(space(3)).items_center().child(text).children(stop)

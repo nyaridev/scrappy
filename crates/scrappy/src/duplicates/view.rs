@@ -21,7 +21,7 @@ use crate::parts::{Thumb, files, finds, note, picked, stop_button};
 use crate::pictures::Source;
 use crate::shell::Confirm;
 use crate::shell::page::{WIDE, scrolling};
-use crate::theme::{color, px, words};
+use crate::theme::{color, px, title, words};
 
 // ── Constants ─────────────────────────────
 const STRICTNESS: [(Strictness, &str); 3] =
@@ -47,10 +47,12 @@ fn bar(s: &App, look: &Look, page: &State) -> El {
         Some(id) => stop_button(s, id),
         None => {
             let go = Button::new("Find duplicates").key("scan-duplicates").icon(&icons::DUPLICATE);
-            go.variant(Variant::Primary).on_press(|s: &mut App, tx: &mut Tx| start(s, tx.clock()))
+            let found = page.groups.as_ref().is_some_and(|groups| !groups.is_empty());
+            let go = go.variant(if found { Variant::Secondary } else { Variant::Primary });
+            go.on_press(|s: &mut App, tx: &mut Tx| start(s, tx.clock()))
         }
     };
-    let title = words(look, "Duplicates", "--iro-text-lg", "--iro-fg");
+    let title = title(look, "Duplicates");
     let folder = page.folder.as_ref().map(|folder| note(look, folder.as_str()).truncate());
     let title = row().grow(1.0).min_w(0.0).gap(gap).items_center().child(title).children(folder);
     let line = row().w_full().gap(gap).items_center().child(back.build(look)).child(title);
@@ -145,7 +147,7 @@ pub fn view(s: &App, look: &Rc<Look>, from: View, layer: &mut Vec<El>) -> Option
     let page = s.duplicates.as_ref().filter(|page| page.from == from)?;
     let mut parts = vec![bar(s, look, page)];
     let centered = |empty: EmptyState| {
-        let space = px(&**look, "--iro-space-8");
+        let space = px(&**look, "--iro-space-6");
         row().w_full().justify_center().py(space).child(empty.build(&**look))
     };
     if page.running {

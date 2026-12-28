@@ -32,7 +32,10 @@ pub fn look<S>(theme: Theme, cx: &mut Cx<S>) -> Rc<Look> {
 
 /// A token's length in points: `px(c, "--iro-space-2")`.
 pub fn px(within: &impl Within, token: &str) -> f32 {
-    within.computed().length(token, 0.0).unwrap_or(0.0)
+    let length = within.computed().length(token, 0.0);
+    // One that isn't there would leave the room it's for at nothing, without a word.
+    debug_assert!(length.is_some(), "{token} isn't one of the look's sizes");
+    length.unwrap_or(0.0)
 }
 
 /// A token's color.
@@ -71,8 +74,15 @@ pub fn face(within: &impl Within, style: &[(&'static str, &str)]) -> TextStyle {
 
 /// Text in a `--iro-text-*` size and a color token.
 pub fn words(within: &impl Within, s: impl Into<String>, size: &str, tone: &str) -> El {
+    debug_assert!(within.computed().length(size, 0.0).is_some(), "{size} isn't one of the look's sizes");
     let size = format!("var({size})");
     text(s.into()).font(face(within, &[("font-size", &size)])).color(color(within, tone))
+}
+
+/// The name of what a page or a card is about: a video, a site, an open file.
+pub fn title(within: &impl Within, s: impl Into<String>) -> El {
+    let font = face(within, &[("font-size", "var(--iro-text-base)"), ("font-weight", "600")]);
+    text(s.into()).font(font).color(color(within, "--iro-fg"))
 }
 
 /// Text as `c` has it: its font and its color.

@@ -38,8 +38,9 @@ Use the real app on data of its own: `cargo run -- --data-dir C:/path/to/test`, 
 
 ## 3. Home
 
-- [ ] Files, size, today and the last 7 days; downloads per day over 30 days; the 8 latest as tiles; types by size; the 6
-      top sites. An empty library says "No downloads yet".
+- [ ] The library's files and size, today, the last 7 and 30 days; up to 4 running downloads, each with Stop, only while
+      there are any; the 8 latest as tiles; downloads per day over 30 days; types by size; the 6 top sites. An empty
+      library says "No downloads yet" and has a button to Download.
 - [ ] A tile opens its file, its button shows it in the folder, a right click offers both. Gallery opens the Gallery.
 - [ ] The numbers follow a download that finishes.
 

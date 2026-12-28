@@ -6,7 +6,9 @@
 // ── Imports ───────────────────────────────
 use iro_ui::rune::{El, TextEdit, Tx, col, row};
 use iro_ui::style::Look;
-use iro_ui::{BannerTone, Button, Dialog, IconButton, IconSize, Switch, SwitchSize, TextField, Variant, Within, icons};
+use iro_ui::{
+    BannerTone, Button, Dialog, Field, IconButton, IconSize, Switch, SwitchSize, TextField, Variant, Within, icons,
+};
 use scrappy_core::hunt::{self, Pack, Packs};
 
 use super::view::options;
@@ -185,7 +187,8 @@ fn body(s: &App, look: &impl Within, editor: &State, layer: &mut Vec<El>) -> El 
 
     let field = |label: &str, hint: Option<&str>, control: El| {
         let hint = hint.map(|hint| note(look, hint));
-        col().w_full().gap(close).child(note(look, label)).child(control).children(hint)
+        let field = Field::new(label).build(look, &[], |_, _| control).w_full();
+        col().w_full().gap(close).child(field).children(hint)
     };
     let name = TextField::new("pack-name", &editor.name).label("Name").disabled(editor.built_in());
     let name = name.on_edit(|s: &mut App| match &mut s.hunt.editor {

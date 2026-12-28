@@ -86,7 +86,7 @@ fn line(s: &App, look: &Look, status: &ToolStatus) -> El {
     let progress = status.job.and_then(|id| s.reports.of(id));
     let (said, mark) = detail(status, progress, s.tools.errors.get(&status.tool));
     let system = (status.source == ToolSource::System).then(|| Badge::new("System").build(look));
-    let title = row().gap(gap).items_center().child(words(look, name(status.tool), "--iro-text-md", "--iro-fg"));
+    let title = row().gap(gap).items_center().child(words(look, name(status.tool), "--iro-text-sm", "--iro-fg"));
     let mark = mark.map(|(glyph, tone)| icon(glyph, 15.0).color(color(look, tone)));
     let said = row().min_w(0.0).gap(gap * 0.75).items_center().children(mark).child(note(look, said).wrap());
     let said = match &status.version {

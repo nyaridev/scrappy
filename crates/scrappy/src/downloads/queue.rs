@@ -113,8 +113,8 @@ fn menu(s: &App, id: JobId) -> Option<Menu> {
 }
 
 // ── Public API ────────────────────────────
-/// The row of `entry`.
-pub fn line(s: &App, look: &Look, entry: &DownloadEntry) -> El {
+/// The row of `entry`. It keeps room for `buttons`, so what's before them lines up in a list where some have more.
+pub fn line(s: &App, look: &Look, entry: &DownloadEntry, buttons: u8) -> El {
     let id = entry.id;
     let progress = s.reports.of(id);
     let state = state_of(entry, progress);
@@ -138,7 +138,9 @@ pub fn line(s: &App, look: &Look, entry: &DownloadEntry) -> El {
 
     let text = detail(entry, progress);
     let finished = matches!(state, DownloadState::Done | DownloadState::Failed);
-    let mut said = words(look, text.as_str(), "--iro-text-sm", tone.map_or("--iro-fg-3", |(_, tone)| tone)).truncate();
+    // One that went well says so by its mark alone, so the ones to look at stand out.
+    let color_of = tone.map(|(_, tone)| tone).filter(|_| state != DownloadState::Done || noted);
+    let mut said = words(look, text.as_str(), "--iro-text-sm", color_of.unwrap_or("--iro-fg-3")).truncate();
     if finished {
         said = tooltip(said.selectable(true), text);
     }
@@ -168,7 +170,9 @@ pub fn line(s: &App, look: &Look, entry: &DownloadEntry) -> El {
         button(&icons::CLOSE, REMOVE).on_press(move |s: &mut App| super::remove(s, id)).build(look)
     });
     let line = row().w_full().gap(space(3)).items_center().py(space(2)).role("listitem");
-    let line = line.child(picture).child(middle).child(row().gap(space(1)).children(ends));
+    let room = (px(look, "--iro-control-sm") + space(1)) * f32::from(buttons) - space(1);
+    let ends = row().min_w(room).justify_end().gap(space(1)).children(ends);
+    let line = line.child(picture).child(middle).child(ends);
     with_menu(line, format!("download-{id}"), move |s| menu(s, id))
 }
 

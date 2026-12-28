@@ -12,6 +12,7 @@ use scrappy_core::media::{DownloadSource, DownloadState};
 
 use super::{clear, queue};
 use crate::app::{App, View};
+use crate::shell::center;
 use crate::shell::page::{COLUMN, scrolling};
 use crate::theme::px;
 
@@ -38,24 +39,27 @@ pub fn view(s: &App, look: &Rc<Look>) -> El {
         s.downloads.from = SOURCES.iter().find(|(_, name)| *name == picked).map(|(source, _)| *source);
     });
     let clear = Button::new("Clear all").key("clear-downloads").size(Size::Sm).variant(Variant::Ghost);
-    let clear = clear.disabled(!finished).on_press(clear_shown);
+    let clear = finished.then(|| clear.on_press(clear_shown).build(&**look));
     let bar = row().w_full().flex_wrap().gap(px(&**look, "--iro-space-3")).items_center().justify_between();
-    let bar = bar.child(filter.build(&**look)).child(clear.build(&**look));
+    // As tall without its button.
+    let bar = bar.min_h(px(&**look, "--iro-control-sm")).child(filter.build(&**look)).children(clear);
 
-    let list = if shown.is_empty() {
+    if shown.is_empty() {
         let title = if from.is_some() { format!("No downloads from {name}") } else { "No downloads".into() };
         let empty = EmptyState::new(title).icon(&icons::TRAY_IN).build(&**look);
-        row().w_full().justify_center().py(px(&**look, "--iro-space-8")).child(empty).key("no-downloads")
-    } else {
-        let ids: Rc<[JobId]> = shown.iter().map(|entry| entry.id).collect();
-        let (keys, look) = (ids.clone(), look.clone());
-        col().w_full().role("list").label("Downloads").growth(GrowthSpec::default()).key("downloads").virtual_rows(
-            ids.len(),
-            queue::ROW,
-            move |_: &App, i| keys[i].to_string().into(),
-            move |s: &App, i| s.downloads.of(ids[i]).map_or_else(col, |entry| queue::line(s, &look, entry)),
-        )
-    };
+        let gap = px(&**look, "--iro-space-4");
+        let bar = col().w_full().max_w(COLUMN + gap * 2.0).px(gap).pt(gap / 2.0).child(bar);
+        return col().w_full().grow(1.0).min_h(0.0).items_center().child(bar).child(center(look, empty));
+    }
+    let ids: Rc<[JobId]> = shown.iter().map(|entry| entry.id).collect();
+    let (keys, own) = (ids.clone(), look.clone());
+    let list = col().w_full().role("list").label("Downloads").growth(GrowthSpec::default()).key("downloads");
+    let list = list.virtual_rows(
+        ids.len(),
+        queue::ROW,
+        move |_: &App, i| keys[i].to_string().into(),
+        move |s: &App, i| s.downloads.of(ids[i]).map_or_else(col, |entry| queue::line(s, &own, entry, 2)),
+    );
     scrolling(s, look, View::Downloads, COLUMN, vec![bar, list])
 }
 
