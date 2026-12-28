@@ -35,7 +35,7 @@ use scrappy_core::settings::{Look, Settings, Store};
 
 use app::{App, Frame};
 use backend::Backend;
-use shell::curtain;
+use shell::{curtain, leaving};
 use system::{edge, tray, tray_menu};
 
 // ── Constants ─────────────────────────────
@@ -143,6 +143,8 @@ fn main() {
         // Whether closing the window ends the app is `app::closed`'s call.
         .keep_running()
         .on_close(app::closed)
+        .on_quit_request_with_reason(leaving::requested)
+        .on_quit_cleanup(leaving::PATIENCE, leaving::clean_up)
         .on_open_args(app::started_again)
         // The right-click menus of text are the app's own too; macOS's have more in them.
         .in_window_popup_menus(cfg!(windows))

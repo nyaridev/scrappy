@@ -201,6 +201,11 @@ fn facts(crawl: &Crawl) -> String {
 }
 
 // ── Public API ────────────────────────────
+/// A crawl runs.
+pub fn busy(s: &App) -> bool {
+    s.scrape.running()
+}
+
 pub fn poll(s: &mut App, now: f64, tx: &mut Tx) {
     if let Some(crawl) = s.scrape.crawl.as_mut().filter(|crawl| crawl.end.is_none())
         && let Some(report) = s.reports.of(crawl.started.id)

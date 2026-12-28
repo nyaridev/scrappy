@@ -4,6 +4,7 @@
 mod confirm;
 pub mod curtain;
 mod header;
+pub mod leaving;
 mod notice;
 pub mod page;
 pub mod text_menu;
@@ -91,6 +92,7 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
     };
 
     window = window.children(menu::view(s, &look, &mut layer)).children(text_menu::view(s, &look, &mut layer));
+    leaving::view(s, &look, &mut layer);
     Toaster::new("toasts", &s.toasts).on_change(|s: &mut App| &mut s.toasts, |_, _, _| {}).build(&*look, &mut layer);
     let open = !layer.is_empty();
     if open && !s.follows_size.get() {

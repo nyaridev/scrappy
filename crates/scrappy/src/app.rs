@@ -14,7 +14,7 @@ use crate::backend::Backend;
 use crate::parts::room::Room;
 use crate::parts::{fields, folder, menu, typed};
 use crate::pictures::Pictures;
-use crate::shell::{curtain, page, text_menu};
+use crate::shell::{curtain, leaving, page, text_menu};
 use crate::system::{edge, start};
 use crate::{
     config, download, downloads, duplicates, gallery, grab, home, hunt, pictures, preferences, reports, scrape,
@@ -112,6 +112,8 @@ pub struct App {
     pub curtain: curtain::State,
     /// The right-click menu of a text field or of selected text.
     pub text_menu: Option<text_menu::State>,
+    /// Whether to quit while something runs is being asked.
+    pub leaving: bool,
 }
 
 // ── Public API ────────────────────────────
@@ -155,6 +157,7 @@ impl App {
             window_act: None,
             curtain: curtain::State::default(),
             text_menu: None,
+            leaving: false,
         }
     }
 
@@ -205,15 +208,20 @@ pub fn show(s: &mut App, view: View) {
     }
 }
 
+/// Brings the window to the front.
+pub fn open(s: &mut App) {
+    if let Some(window) = s.backend.window() {
+        curtain::stay(s);
+        window.open();
+    }
+}
+
 /// Does what was picked in the tray's menu; all but Quit bring the window to the front.
 pub fn pick(s: &mut App, pick: Pick, tx: &mut Tx) {
     if pick == Pick::Quit {
         return curtain::quit(s, tx);
     }
-    if let Some(window) = s.backend.window() {
-        curtain::stay(s);
-        window.open();
-    }
+    open(s);
     if let Pick::Show(view) = pick {
         show(s, view);
     }
@@ -221,7 +229,12 @@ pub fn pick(s: &mut App, pick: Pick, tx: &mut Tx) {
 
 /// Scrappy was started again while it runs.
 pub fn started_again(s: &mut App, start: LaunchArgs, tx: &mut Tx) {
-    pick(s, if config::asks_to_quit(start.args) { Pick::Quit } else { Pick::Open }, tx);
+    if config::asks_to_quit(start.args) {
+        // A script waits for it, so nobody is there to answer a question.
+        curtain::go(s, tx);
+    } else {
+        open(s);
+    }
 }
 
 /// The extension handed a page over: it opens in Grab.
@@ -270,7 +283,7 @@ pub fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
     page::poll(s, tx);
     let toasts = s.toasts.poll(now, tx);
     let snapped = std::mem::replace(&mut s.snapped, edge::snapped()) != s.snapped;
-    let curtain = curtain::poll(s, now, tx);
+    let curtain = curtain::poll(s, now, tx) | leaving::poll(s, tx);
     folder::poll(s, now, tx);
     settings::poll(s);
     setup::poll(s);

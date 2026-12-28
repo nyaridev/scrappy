@@ -172,7 +172,8 @@ fn setup(s: &App) -> Option<Setup<'_>> {
     })
 }
 
-fn running(s: &App) -> bool {
+/// A hunt runs, or is about to.
+pub fn running(s: &App) -> bool {
     s.hunt.starting || s.hunt.hunt.as_ref().is_some_and(|hunt| hunt.stage == Stage::Running)
 }
 

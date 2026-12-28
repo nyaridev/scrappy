@@ -10,6 +10,7 @@ use iro_ui::rune::{CloseResponse, Cx, El, Live, ShaderSpec, ShaderStatus, Tx, el
 use iro_ui::style::Look;
 use iro_ui::{WindowEffect, window_effect};
 
+use super::leaving;
 use crate::app::{App, Frame};
 use crate::system::edge;
 
@@ -97,6 +98,11 @@ fn leave(s: &mut App, how: Leave, tx: &mut Tx) -> bool {
     true
 }
 
+/// Closing ends the app, and it asks first.
+fn held(s: &mut App) -> bool {
+    !s.settings.preferences.close_to_tray && leaving::asks(s)
+}
+
 // ── Public API ────────────────────────────
 /// The effect's shader, to be made ready before it's needed.
 // shortcut: found by its text, since iro-ui names no effect's own; ask `WindowEffect` for it once it gives it.
@@ -112,12 +118,20 @@ pub fn minimize(s: &mut App, tx: &mut Tx) {
 
 /// Closes the window as its close button does.
 pub fn close(s: &mut App, tx: &mut Tx) {
-    if !leave(s, Leave::Close, tx) {
+    if !held(s) && !leave(s, Leave::Close, tx) {
         tx.close_window();
     }
 }
 
+/// Quits, after asking when something runs.
 pub fn quit(s: &mut App, tx: &mut Tx) {
+    if !leaving::asks(s) {
+        go(s, tx);
+    }
+}
+
+/// Quits without asking.
+pub fn go(s: &mut App, tx: &mut Tx) {
     if !leave(s, Leave::Quit, tx) {
         tx.quit();
     }
@@ -125,7 +139,7 @@ pub fn quit(s: &mut App, tx: &mut Tx) {
 
 /// The system asks the window to close (Alt+F4, the taskbar).
 pub fn asked(s: &mut App, tx: &mut Tx) -> CloseResponse {
-    if leave(s, Leave::Close, tx) { CloseResponse::Defer } else { CloseResponse::Close }
+    if held(s) || leave(s, Leave::Close, tx) { CloseResponse::Defer } else { CloseResponse::Close }
 }
 
 /// The window closed: it opens the next time it's on screen.

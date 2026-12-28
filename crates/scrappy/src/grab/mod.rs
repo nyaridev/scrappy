@@ -184,6 +184,11 @@ fn start(s: &mut App) {
 }
 
 // ── Public API ────────────────────────────
+/// A scan runs.
+pub fn busy(s: &App) -> bool {
+    s.grab.scanning
+}
+
 /// Shows a page the extension handed over, in place of the one there.
 pub fn show(s: &mut App, page: PageScan) {
     // A scan that saves as it finds goes on: it's in the Downloads list, and its files are wanted.

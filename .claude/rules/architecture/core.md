@@ -15,7 +15,7 @@ results, and reports progress through a callback the app passes in.
 |---|---|---|
 | `library` | the root folder, its layout, path templates, the catalog (`.scrappy/library.db`) and what it says was downloaded, the Gallery's pages and folders, deleting a file or downloaded folder for good, what the viewer does with a file, moving the library to another folder as a job | 0004, 0015, 0021, 0022, 0023, 0039 |
 | `jobs` | the queue, cancel flags, concurrency, progress callbacks | 0010 |
-| `tools` | finding, downloading, checking and updating yt-dlp, Deno, gallery-dl, ffmpeg, ffprobe; finding the installed browser | 0002, 0012 |
+| `tools` | finding, downloading, checking and updating yt-dlp, Deno, gallery-dl, ffmpeg, ffprobe; finding the installed browser; ending a tool with what it started | 0002, 0012, 0045 |
 | `media` | probing and downloading with yt-dlp and gallery-dl, the window's link check that lists as it comes (`probes`, `listing`), what the extension's page is (`Probes::look`, yt-dlp's generic reader off), naming a sent stream after its page, encoding with ffmpeg, presets, the Gallery's thumbnails, the copies its viewer shows of files the system can't (`shown_copy`), the Download list (`downloads.db`, with rows for scrapes and hunts through `track`), download slots and the speed limit | 0002, 0003, 0016, 0017, 0018, 0030, 0042 |
 | `grab` | finding a site's media (extension finds, CDP deep scan as a job, following its site's links to a depth), classifying, find thumbnails, the handed-page inbox, saving picks through `media`, saving finds as they're found (`keep.rs`), removing a grab's duplicates through `dedupe` | 0007, 0019, 0029, 0031, 0032 |
 | `crawl` | crawling with limits, offline mirrors (pages first, each mirror's record in `.scrappy/mirrors/`, picked media saved after through `picks`), single-page saves | 0008, 0031, 0033 |
@@ -30,7 +30,9 @@ results, and reports progress through a callback the app passes in.
 
 - Modules call each other only through `pub` functions; no reaching into another module's internals.
 - External programs run only through `tools` (it knows their paths) and are driven only from `media`, `grab` and
-  `crawl`.
+  `crawl`. Start them with `tools::start` or `tools::output`, never the command's own `spawn` or `output`: most of these
+  programs start another, which has to end with them.
+- A job checks `cancelled()` often and removes its partial files when it stops: quitting gives it 5 seconds.
 - Functions return `Result<T, String>` with a message a person can read, until a module needs its own error type.
 - Every module with logic has tests in `#[cfg(test)] mod tests`; anything that touches disk uses a temp folder.
 

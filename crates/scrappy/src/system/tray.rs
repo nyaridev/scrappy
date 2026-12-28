@@ -32,7 +32,7 @@ pub fn add(window: AppHandle<App>, own: Option<OverlayHandle<TrayMenu>>) -> Resu
             }
         }
         TrayEvent::Menu(id) if id == "open" => window.update(|s, tx| app::pick(s, Pick::Open, tx)),
-        TrayEvent::Menu(id) if id == "quit" => window.quit(),
+        TrayEvent::Menu(id) if id == "quit" => window.update(|s, tx| app::pick(s, Pick::Quit, tx)),
         _ => {}
     })
 }

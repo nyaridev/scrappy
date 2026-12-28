@@ -70,7 +70,7 @@ async fn frame(ffmpeg: &Path, input: &OsStr, at: Option<&str>, out: &Path) -> bo
         .arg(input)
         .args(["-frames:v", "1", "-vf", &format!("scale='min({WIDTH},iw)':-2"), "-q:v", "5", "-update", "1", "-y"])
         .arg(out);
-    let ran = tokio::time::timeout(TIMEOUT, command.output()).await;
+    let ran = tokio::time::timeout(TIMEOUT, tools::output(&mut command)).await;
     matches!(ran, Ok(Ok(output)) if output.status.success()) && out.is_file()
 }
 

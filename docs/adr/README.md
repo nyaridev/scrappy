@@ -70,13 +70,14 @@ the base; `tools` → `media` → `grab`/`crawl`/`hunt` build on them; `vault` a
 | [0035](0035-in-page-download-buttons.md) | In-page Download buttons on YouTube, SoundCloud, X and Twitch clips, and over any page's video | Accepted (embeds, asking first: 0042; MP4 and MP3 on YouTube: 0043) |
 | [0036](0036-start-with-the-system.md) | Start with the system, minimized | Accepted (in the tray: 0038; the installer's box: 0041; without Tauri's plugin: 0044) |
 | [0037](0037-updates-from-github-releases.md) | Signed updates from GitHub releases; installers only | Accepted (our own updater, same format and key: 0044) |
-| [0038](0038-close-to-the-tray.md) | Close to the tray | Accepted (Rune's tray: 0044) |
+| [0038](0038-close-to-the-tray.md) | Close to the tray | Accepted (Rune's tray: 0044; quitting asks: 0045) |
 | [0039](0039-changing-the-library-folder.md) | Changing the library folder: use another, or move it | Accepted |
 | [0040](0040-extension-files-from-the-release.md) | The extension's files from the release for this version | Accepted |
 | [0041](0041-start-with-windows-in-the-installer.md) | Start with Windows in the installer, checked | Accepted (our own installer: 0044) |
 | [0042](0042-extension-reads-the-page-first.md) | The extension reads the page first: the video card, sharing a sign-in, size filters, embeds, videos by site | Accepted |
 | [0043](0043-mp4-and-mp3-buttons-on-youtube.md) | MP4 and MP3 buttons on YouTube; a send can name a preset | Accepted |
 | [0044](0044-native-window-on-rune.md) | A native window in Rust, on Rune and iro-ui | Accepted |
+| [0045](0045-quitting-asks-and-cleans-up.md) | Quitting asks while something runs, and cleans up | Accepted |
 
 ## Milestones
 

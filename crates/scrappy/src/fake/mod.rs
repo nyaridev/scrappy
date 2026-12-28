@@ -33,6 +33,8 @@ pub const SCENES: &[Scene] = &[
         *s = dark(app());
         s.window_act = Some(curtain::close);
     }),
+    ("leaving", |s| *s = App { leaving: true, ..app() }),
+    ("leaving-dark", |s| *s = App { leaving: true, ..dark(app()) }),
     ("loading", |s| s.library = None),
     ("native", |s| *s = App { frame: Frame::Native, ..app() }),
     ("mac", |s| *s = App { frame: Frame::Overlay, ..app() }),

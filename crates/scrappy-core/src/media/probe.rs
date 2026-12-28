@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 use super::engine;
 use crate::library::template::Fields;
 use crate::net;
-use crate::tools::Toolbox;
+use crate::tools::{self, Toolbox};
 use crate::vault::{self, CookieFile};
 
 // ── Constants ─────────────────────────────
@@ -350,7 +350,7 @@ pub(super) async fn fetch(
         command.arg("--yes-playlist");
     }
     command.args(["--flat-playlist", "--playlist-items", &format!("1-{LIST_LIMIT}"), "-J", "--", url]);
-    let output = tokio::time::timeout(PROBE_TIMEOUT, command.output())
+    let output = tokio::time::timeout(PROBE_TIMEOUT, tools::output(&mut command))
         .await
         .map_err(|_| "yt-dlp took too long to answer.".to_string())?
         .map_err(|e| format!("yt-dlp didn't start: {e}"))?;

@@ -152,8 +152,8 @@ pub(super) async fn run_lines(
     mut on_line: impl FnMut(&str),
 ) -> Result<(bool, Vec<String>), String> {
     command.stdout(Stdio::piped()).stderr(Stdio::piped());
-    let mut child = command.spawn().map_err(|e| format!("{name} didn't start: {e}"))?;
-    let stderr = child.stderr.take().map(|stderr| {
+    let mut run = tools::start(&mut command).map_err(|e| format!("{name} didn't start: {e}"))?;
+    let stderr = run.child.stderr.take().map(|stderr| {
         tokio::spawn(async move {
             let mut lines = BufReader::new(stderr).split(b'\n');
             let mut kept = Vec::new();
@@ -163,7 +163,8 @@ pub(super) async fn run_lines(
             kept
         })
     });
-    let mut lines = BufReader::new(child.stdout.take().ok_or_else(|| format!("{name} gave no output."))?).split(b'\n');
+    let mut lines =
+        BufReader::new(run.child.stdout.take().ok_or_else(|| format!("{name} gave no output."))?).split(b'\n');
     let stopped = loop {
         tokio::select! {
             line = lines.next_segment() => match line {
@@ -174,10 +175,10 @@ pub(super) async fn run_lines(
         }
     };
     if stopped {
-        let _ = child.kill().await;
+        run.end().await;
         return Err("Cancelled.".into());
     }
-    let status = child.wait().await.map_err(|e| format!("{name} stopped: {e}"))?;
+    let status = run.child.wait().await.map_err(|e| format!("{name} stopped: {e}"))?;
     let errors = match stderr {
         Some(task) => task.await.unwrap_or_default(),
         None => Vec::new(),

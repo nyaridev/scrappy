@@ -138,6 +138,11 @@ fn close(s: &mut App) {
 }
 
 // ── Public API ────────────────────────────
+/// A scan runs.
+pub fn busy(s: &App) -> bool {
+    s.duplicates.as_ref().is_some_and(|page| page.since.is_some())
+}
+
 /// Opens the page over the one that shows, for the whole library or one folder of it.
 pub fn open(s: &mut App, folder: Option<String>) {
     close(s);

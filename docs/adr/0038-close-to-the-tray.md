@@ -1,6 +1,6 @@
 # ADR-0038: Close to the tray
 
-**Status:** Accepted; the tray is Rune's since ADR-0044
+**Status:** Accepted; the tray is Rune's since ADR-0044, and quitting asks while something runs (ADR-0045)
 **Date:** 2026-11-13
 **Amends:** ADR-0036 (started by the system, Scrappy waits in the tray, not on the taskbar)
 

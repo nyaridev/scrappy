@@ -65,7 +65,7 @@ pub async fn shown_copy(
     let mut command = tools::command(&ffmpeg);
     // The file can't make FFmpeg open anything but files.
     command.args(["-hide_banner", "-loglevel", "error", "-nostdin", "-protocol_whitelist", "file", "-i"]);
-    let ran = command.arg(&file).args(args).arg("-y").arg(&out).output().await;
+    let ran = tools::output(command.arg(&file).args(args).arg("-y").arg(&out)).await;
     let ran = ran.map_err(|e| format!("FFmpeg didn't start: {e}"))?;
     if !ran.status.success() {
         let said: Vec<String> = String::from_utf8_lossy(&ran.stderr).lines().map(Into::into).collect();

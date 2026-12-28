@@ -79,6 +79,11 @@ fn tools_tab(s: &App, look: &Look) -> El {
 }
 
 // ── Public API ────────────────────────────
+/// The library is being moved.
+pub fn moving(s: &App) -> bool {
+    library::moving(s)
+}
+
 /// Settings opened: what it shows of the system and the sign-ins is read again.
 pub fn opened(s: &mut App) {
     tools::read(s);

@@ -9,6 +9,7 @@ use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
 
 use tempfile::NamedTempFile;
 
@@ -18,7 +19,7 @@ use super::presets::Preset;
 use super::probe::Info;
 use crate::jobs::{Job, JobPhase};
 use crate::library::{self, template};
-use crate::tools::{Tool, Toolbox};
+use crate::tools::{self, Tool, Toolbox};
 use crate::vault::{Cookie, CookieFile};
 
 // ── Constants ─────────────────────────────
@@ -32,6 +33,9 @@ const SIZE: &str = "%(filesize,filesize_approx)s %(tbr)s %(duration)s";
 /// yt-dlp prints the saved file's path after its last move.
 pub(super) const FILE_MARK: &str = "SCRAPPYFILE ";
 const TEMP_DIR: &str = ".scrappy/tmp";
+/// How often a stopped download's partial files are tried again, and how long after.
+const FREED_TRIES: u32 = 40;
+const FREED_CHECK: Duration = Duration::from_millis(50);
 /// yt-dlp's error when it can't take the audio out of a download, as when the download has none.
 const NO_AUDIO_ERROR: &str = "unable to obtain file audio codec";
 /// The row's note for a download kept as it is because it has no audio.
@@ -193,6 +197,17 @@ fn named_like(base: &Path) -> Vec<(PathBuf, bool)> {
 /// The files yt-dlp leaves when it's stopped: `.part`, `.ytdl` and fragments of this download.
 fn leftovers(base: &Path) -> Vec<PathBuf> {
     named_like(base).into_iter().filter(|(_, leftover)| *leftover).map(|(path, _)| path).collect()
+}
+
+/// Removes them. Windows lets go of a stopped tool's files a moment after it's gone.
+async fn remove_leftovers(base: &Path) {
+    for _ in 0..FREED_TRIES {
+        if leftovers(base).iter().filter(|leftover| fs::remove_file(leftover).is_err()).count() == 0 {
+            return;
+        }
+        tokio::time::sleep(FREED_CHECK).await;
+    }
+    tracing::warn!("A stopped download's partial files can't be removed");
 }
 
 /// After `error`, the file yt-dlp downloaded but couldn't turn into audio, with what it holds, when ffprobe finds
@@ -395,9 +410,7 @@ pub(super) async fn run(toolbox: &Toolbox, order: Order, job: &Job) -> Result<Sa
                 (file, Some(media), transferred, Some(NO_AUDIO_NOTE.to_string()))
             }
             None => {
-                for leftover in leftovers(&base) {
-                    let _ = fs::remove_file(leftover);
-                }
+                remove_leftovers(&base).await;
                 return Err(error);
             }
         },
@@ -427,7 +440,7 @@ pub(super) async fn estimate(
         .arg(info_file.path())
         .args(["--simulate", "--print", SIZE, "-f", &preset.format(max_height)])
         .args(preset.yt_dlp);
-    let output = command.output().await.map_err(|e| format!("yt-dlp didn't start: {e}"))?;
+    let output = tools::output(&mut command).await.map_err(|e| format!("yt-dlp didn't start: {e}"))?;
     if !output.status.success() {
         let errors: Vec<String> = String::from_utf8_lossy(&output.stderr).lines().map(str::to_string).collect();
         return Err(engine::error_text(&errors));

@@ -159,6 +159,10 @@ fn dialog(s: &App, look: &Look, change: Change, layer: &mut Vec<El>) {
 }
 
 // ── Public API ────────────────────────────
+pub fn moving(s: &App) -> bool {
+    s.preferences.library.job.is_some()
+}
+
 pub fn view(s: &App, look: &Look, layer: &mut Vec<El>) -> El {
     let own = &s.preferences.library;
     let root = root(s);

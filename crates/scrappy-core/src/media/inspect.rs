@@ -63,7 +63,7 @@ fn parse(json: &str) -> Result<MediaInfo, String> {
 pub(super) async fn inspect(ffprobe: &Path, file: &Path) -> Result<MediaInfo, String> {
     let mut command = tools::command(ffprobe);
     command.args(["-v", "error", "-show_entries", "format=duration:stream=codec_type,codec_name", "-of", "json"]);
-    let output = tokio::time::timeout(INSPECT_TIMEOUT, command.arg(file).output())
+    let output = tokio::time::timeout(INSPECT_TIMEOUT, tools::output(command.arg(file)))
         .await
         .map_err(|_| "ffprobe took too long.".to_string())?
         .map_err(|e| format!("ffprobe didn't start: {e}"))?;
@@ -86,8 +86,8 @@ pub(super) async fn encode(
     let mut command = tools::command(ffmpeg);
     command.args(["-hide_banner", "-loglevel", "error", "-nostats", "-progress", "pipe:1", "-y", "-i"]);
     command.arg(input).args(args).arg(output).stdout(Stdio::piped()).stderr(Stdio::piped());
-    let mut child = command.spawn().map_err(|e| format!("FFmpeg didn't start: {e}"))?;
-    let stderr = child.stderr.take().map(|stderr| {
+    let mut run = tools::start(&mut command).map_err(|e| format!("FFmpeg didn't start: {e}"))?;
+    let stderr = run.child.stderr.take().map(|stderr| {
         tokio::spawn(async move {
             let mut lines = BufReader::new(stderr).lines();
             let mut kept = Vec::new();
@@ -98,7 +98,7 @@ pub(super) async fn encode(
         })
     });
     let total = duration.map(|seconds| (seconds * 1_000_000.0) as u64);
-    let mut lines = BufReader::new(child.stdout.take().ok_or("FFmpeg gave no output.")?).lines();
+    let mut lines = BufReader::new(run.child.stdout.take().ok_or("FFmpeg gave no output.")?).lines();
     let result = loop {
         tokio::select! {
             line = lines.next_line() => match line {
@@ -113,9 +113,9 @@ pub(super) async fn encode(
         }
     };
     let status = match result {
-        Ok(()) => child.wait().await.map_err(|e| format!("FFmpeg stopped: {e}")),
+        Ok(()) => run.child.wait().await.map_err(|e| format!("FFmpeg stopped: {e}")),
         Err(cancelled) => {
-            let _ = child.kill().await;
+            run.end().await;
             Err(cancelled)
         }
     };

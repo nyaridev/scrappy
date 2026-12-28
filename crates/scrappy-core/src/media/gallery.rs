@@ -12,7 +12,7 @@ use super::download::{Found, Saved, collection, record_file, relative, size_of, 
 use super::engine;
 use super::probe::{PREVIEW_ITEMS, Probe};
 use crate::jobs::Job;
-use crate::tools::Toolbox;
+use crate::tools::{self, Toolbox};
 use crate::vault::{Cookie, CookieFile};
 
 // ── Constants ─────────────────────────────
@@ -157,7 +157,7 @@ pub(super) async fn list(toolbox: &Toolbox, url: &str, cookies: Option<&CookieFi
     let mut command = engine::gallery_dl(toolbox)?;
     engine::add_cookies(&mut command, cookies);
     command.args(["--range", &format!("1-{LIST_LIMIT}"), "-J", "--", url]);
-    let output = tokio::time::timeout(LIST_TIMEOUT, command.output())
+    let output = tokio::time::timeout(LIST_TIMEOUT, tools::output(&mut command))
         .await
         .map_err(|_| "gallery-dl took too long to answer.".to_string())?
         .map_err(|e| format!("gallery-dl didn't start: {e}"))?;

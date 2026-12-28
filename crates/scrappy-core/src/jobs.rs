@@ -16,6 +16,8 @@ use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 const REPORT_EVERY: Duration = Duration::from_millis(100);
 /// How often a queued job checks whether it was cancelled while it waits.
 const QUEUE_CHECK: Duration = Duration::from_millis(200);
+/// How often `stop_all` looks whether they've ended.
+const STOP_CHECK: Duration = Duration::from_millis(20);
 
 // ── Types ─────────────────────────────────
 pub type JobId = u32;
@@ -172,6 +174,21 @@ impl Jobs {
         let running = self.running.lock().unwrap_or_else(PoisonError::into_inner);
         running.get(&id).inspect(|flag| flag.store(true, Ordering::Relaxed)).is_some()
     }
+
+    /// Stops every job and waits until all have ended and cleaned up after themselves, for when the app quits.
+    pub async fn stop_all(&self) {
+        loop {
+            {
+                let running = self.running.lock().unwrap_or_else(PoisonError::into_inner);
+                if running.is_empty() {
+                    return;
+                }
+                // Each time round: a job may start another.
+                running.values().for_each(|flag| flag.store(true, Ordering::Relaxed));
+            }
+            tokio::time::sleep(STOP_CHECK).await;
+        }
+    }
 }
 
 impl Queue {
@@ -276,6 +293,25 @@ mod tests {
         let result = tokio::time::timeout(Duration::from_secs(5), finished(&events)).await.expect("it ends");
         assert!(matches!(result, JobResult::Failed { .. }));
         assert!(!jobs.cancel(id), "it doesn't count as running");
+    }
+
+    #[tokio::test]
+    async fn stopping_all_waits_until_each_has_cleaned_up() {
+        let (events, report) = recorder();
+        let jobs = Jobs::new(report);
+        for _ in 0..3 {
+            jobs.start(|job| async move {
+                while !job.cancelled() {
+                    tokio::time::sleep(Duration::from_millis(5)).await;
+                }
+                tokio::time::sleep(Duration::from_millis(50)).await;
+                Ok(())
+            });
+        }
+        tokio::time::timeout(Duration::from_secs(5), jobs.stop_all()).await.expect("they end");
+        tokio::task::yield_now().await;
+        let ended = events.lock().unwrap().iter().filter(|e| matches!(e, JobEvent::Finished(_))).count();
+        assert_eq!(ended, 3);
     }
 
     async fn finished(events: &Mutex<Vec<JobEvent>>) -> JobResult {

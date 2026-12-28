@@ -5,9 +5,11 @@ mod browser;
 mod install;
 mod manifest;
 mod run;
+mod started;
 mod toolbox;
 
 pub use browser::browser;
 pub use manifest::Tool;
 pub use run::command;
+pub use started::{output, start};
 pub use toolbox::{ToolJob, ToolSource, ToolStatus, Toolbox};

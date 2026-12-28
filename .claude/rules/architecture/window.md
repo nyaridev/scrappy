@@ -22,7 +22,8 @@ One process: the window calls `scrappy-core` directly (ADR-0044). It doesn't dec
 ## Layout
 
 - `main.rs` wires things up, `app.rs` holds the one `App` and its `poll`, `config.rs` the folders and arguments.
-- `shell/`: the header, the page it shows, notices, confirmations, text menus, the opening and closing effect.
+- `shell/`: the header, the page it shows, notices, confirmations, text menus, the opening and closing effect,
+  the question before quitting (`leaving.rs`: name any new kind of long work there).
 - `<page>/`: `mod.rs` (its state and what clicks do), `view.rs` (how it looks), `tests.rs`. `settings/` has a file per
   card; `setup.rs` the first-run screens; `tools.rs` and `update.rs` what both Settings and those show.
 - `parts/`: what several pages are made of. Look there before drawing something new. `system/`: tray, start entry,
