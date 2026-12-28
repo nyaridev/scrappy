@@ -95,6 +95,24 @@ fn fades(mut rt: Runtime<App>, files: Vec<(String, bool)>) {
 }
 
 #[test]
+fn with_motion_reduced_its_a_short_fade_and_nothing_moves() {
+    let mut rt = page(View::Gallery);
+    rt.set_system_reduced_motion(true);
+    rt.frame(0.0);
+    let there = |path: &String| rt.state.pictures.there(&Source::File(path.clone())).is_some();
+    let path = rt.state.gallery.items.iter().find(|item| !item.nsfw && there(&item.path)).unwrap().path.clone();
+    let open = format!("open-{path}");
+    assert!(rt.reduced_motion());
+    let before = rt.find(&open);
+    say(&mut rt, &path, true);
+    for _ in 0..15 {
+        rt.frame(1.0 / 60.0);
+        assert_eq!(rt.find(&open), before);
+    }
+    assert_eq!(["clear", "blurred", "nsfw"].map(|part| alpha(&rt, &open, part)), [0.0, 1.0, 1.0]);
+}
+
+#[test]
 fn home_says_the_same_as_the_gallery() {
     let mut rt = page(View::Home);
     let path = rt.state.home.recent[0].path.clone();
