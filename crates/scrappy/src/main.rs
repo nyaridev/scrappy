@@ -59,6 +59,13 @@ fn frame_for(look: &Look) -> Frame {
 }
 
 fn main() {
+    // shortcut: under the system's title bar Rune shows a playing video on a layer of its own, and a seek then uncovers
+    // a picture from before it; drop this once it puts the last one there first.
+    #[cfg(windows)]
+    // SAFETY: nothing else runs yet, and on Windows other threads may read variables meanwhile anyway.
+    unsafe {
+        std::env::set_var("RUNE_VIDEO_LAYER", "0");
+    }
     rune::set_app_id(config::ID);
     // The icon `build.rs` puts in the program.
     #[cfg(windows)]
