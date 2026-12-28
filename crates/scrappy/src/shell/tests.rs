@@ -1,9 +1,13 @@
 //! The window's own behavior, run without a window.
 
+use std::collections::HashSet;
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::sync::Mutex;
+
 use iro_ui::rune::{Env, Runtime, TitlebarAction};
 
 use super::*;
-use crate::app::{Frame, View};
+use crate::app::{self, Frame, View};
 use crate::fake;
 
 fn window(state: App) -> Runtime<App> {
@@ -76,4 +80,41 @@ fn a_resize_draws_the_view_again_only_as_its_parts_change_places() {
     assert_eq!(resize(&mut rt, 1010.0), 0);
     resize(&mut rt, 980.0);
     assert_eq!(resize(&mut rt, 900.0), 0);
+}
+
+/// Rune takes a handler for any state and only notices one for the wrong state when it's pressed: it ends the app.
+#[test]
+fn every_control_takes_a_press() {
+    let (scenes, pressed, broken) =
+        (Mutex::new(fake::SCENES.iter()), Mutex::new(HashSet::new()), Mutex::new(Vec::new()));
+    let work = || {
+        loop {
+            let Some((name, scene)) = scenes.lock().unwrap().next() else { return };
+            let made = || {
+                let mut s = fake::app();
+                scene(&mut s);
+                window(s)
+            };
+            let controls = made().elements().into_iter().filter(|e| e.focusable && !e.disabled && !e.exiting);
+            for path in controls.map(|control| control.path) {
+                // A control many scenes have is pressed in one.
+                if !pressed.lock().unwrap().insert(path.clone()) {
+                    continue;
+                }
+                let press = || {
+                    let mut rt = made();
+                    _ = rt.try_click(&path);
+                    rt.update(|s, tx| _ = app::poll(s, 1.0, tx));
+                    rt.frame(0.1);
+                };
+                if catch_unwind(AssertUnwindSafe(press)).is_err() {
+                    broken.lock().unwrap().push(format!("{name}: {path}"));
+                }
+            }
+        }
+    };
+    std::thread::scope(|threads| (0..8).for_each(|_| _ = threads.spawn(work)));
+    let (pressed, broken) = (pressed.into_inner().unwrap(), broken.into_inner().unwrap());
+    assert!(pressed.len() > 400, "only {} controls were found", pressed.len());
+    assert!(broken.is_empty(), "{broken:#?}");
 }

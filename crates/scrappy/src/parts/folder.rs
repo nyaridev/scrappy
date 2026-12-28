@@ -30,7 +30,7 @@ pub struct State {
 }
 
 // ── Private helpers ───────────────────────
-fn browse(tx: &mut Tx) {
+fn browse(_: &mut App, tx: &mut Tx) {
     let options = FileDialogOptions { title: "Choose a library folder".into(), ..FileDialogOptions::default() };
     tx.open_folder(options, |s: &mut App, picked, tx| match picked {
         Ok(Some(path)) => s.folder.path = TextEdit::new(path.to_string_lossy()),

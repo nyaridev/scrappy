@@ -49,6 +49,8 @@ One process: the window calls `scrappy-core` directly (ADR-0044). It doesn't dec
 
 ## Checking a change
 
+- A handler takes `&mut App` first, also when it only needs `Tx`: Rune reads a lone argument as the app's state, and ends
+  the app when it's pressed. `every_control_takes_a_press` presses what each scene shows, so give a new control a scene.
 - `cargo run -p scrappy -- --scene <name> --snap <file.png> [--size 820x560]` draws a scene to a picture, without a
   window. Scenes are in `fake/mod.rs`: add one for a new state, on made-up data only.
 - Tests run a page without a window (`Runtime` in the `tests.rs` files): click by key, then look at the state.

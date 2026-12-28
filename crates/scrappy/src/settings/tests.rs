@@ -64,6 +64,18 @@ fn the_first_run_screen_shows_until_there_is_a_library() {
 }
 
 #[test]
+fn browse_fills_in_the_picked_folder() {
+    let mut rt = window(|s| s.library = Some(LibraryStatus::NotSet));
+    for (picked, typed) in [(None, ""), (Some("C:/path/to/media"), "C:/path/to/media")] {
+        rt.click("browse");
+        rt.frame(0.1);
+        rt.resolve_file_dialog(picked.map(Into::into)).expect("the picker is open");
+        rt.frame(0.2);
+        assert_eq!(rt.state.folder.typed(), typed);
+    }
+}
+
+#[test]
 fn a_typed_setting_keeps_the_focus_once_saved() {
     let mut rt = window(|s| pretend(s, "Downloads"));
     rt.focus_by_role("textbox", "Proxy");
