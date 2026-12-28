@@ -63,7 +63,9 @@ One process: the window calls `scrappy-core` directly (ADR-0044). It doesn't dec
 ## Installers and updates
 
 - `build/installer.nsi` is the Windows installer. Versions since 0.2.0 update into it through Tauri's updater, so its
-  switches, folder, file names and registry entries stay as they are (ADR-0044).
+  switches, folder, file names, registry entries and its shortcuts' id stay as they are (ADR-0044).
+- `build.bat` first runs `scripts/test-installer.py`: a first install, an update, an install over it and uninstalling,
+  under a name of its own. An update skips the shortcuts, so trying only updates misses what a new user gets.
 - `scripts/package-mac.sh` and `package-linux.sh` make the others; `scripts/sign-release.mjs` writes `latest.json`.
 - Try any change to them under another name: build with `SCRAPPY_TEST_ID`, `SCRAPPY_TEST_UPDATES` and
   `SCRAPPY_TEST_UPDATE_KEY` set, and give `makensis` the names its header lists. Never over the user's own copy.

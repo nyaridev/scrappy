@@ -5,7 +5,8 @@
 ;
 ; Build it with `build.bat`, or:  makensis /DVERSION=1.1.0 /DPROGRAM=<scrappy.exe> /DHOST=<scrappy-host.exe>
 ; /DOUTPUT=<setup.exe> installer.nsi. For a try beside an installed copy, also: /DNAME=ScrappyTest /DBINARY=scrappytest
-; /DID=<id> /DENTRY=<id>
+; /DID=<id> /DENTRY=<id> /DMENU=<folder> /DDESK=<folder>, the last two for its shortcuts. `scripts/test-installer.py`
+; does that at every build.
 ;
 ; /P shows only the progress, /S nothing. /UPDATE is how the app updates itself: it leaves the shortcuts and the start
 ; choice alone. /R opens Scrappy at the end of either.
@@ -25,6 +26,9 @@ RequestExecutionLevel user
 !define /ifndef NAME "Scrappy"
 !define /ifndef BINARY "scrappy"
 !define /ifndef ID "com.nyaridev.scrappy"
+; Where its shortcuts go.
+!define /ifndef MENU "$SMPROGRAMS"
+!define /ifndef DESK "$DESKTOP"
 !define EXE "${BINARY}.exe"
 !define HOSTEXE "scrappy-host.exe"
 !define UNINSTALL "Software\Microsoft\Windows\CurrentVersion\Uninstall\${NAME}"
@@ -104,7 +108,8 @@ Var Start
   ${EndWhile}
 !macroend
 
-; A shortcut that Windows counts as the running app's own, so its taskbar button and a pinned shortcut are one.
+; A shortcut with the app's id. Windows gives the running app the id of the Start shortcut to it, and icons pinned since
+; the Tauri versions have this one: without it here, those and the taskbar button would be two.
 !macro Shortcut file
   CreateShortcut "${file}" "$INSTDIR\${EXE}"
   !insertmacro ComHlpr_CreateInProcInstance ${CLSID_ShellLink} ${IID_IShellLink} r0 ""
@@ -116,7 +121,7 @@ Var Start
       ${If} $2 P<> 0
         System::Call 'Oleaut32::SysAllocString(w "${ID}") p.r3'
         System::Call '*${SYSSTRUCT_PROPERTYKEY}(${PKEY_AppUserModel_ID})p.r4'
-        System::Call '*${SYSSTRUCT_PROPVARIANT}(${VT_BSTR},,&p r3)p.r5'
+        System::Call '*${SYSSTRUCT_PROPVARIANT}(${VT_BSTR},,p $3)p.r5'
         ${IPropertyStore::SetValue} $2 '($4,$5)'
         System::Call 'Oleaut32::SysFreeString(p r3)'
         System::Free $4
@@ -179,7 +184,7 @@ Function WelcomeLeave
 FunctionEnd
 
 Function DesktopShortcut
-  !insertmacro Shortcut "$DESKTOP\${NAME}.lnk"
+  !insertmacro Shortcut "${DESK}\${NAME}.lnk"
 FunctionEnd
 
 ; ── Install ───────────────────────────────
@@ -209,7 +214,7 @@ Section
   WriteRegDWORD HKCU "${UNINSTALL}" "EstimatedSize" $0
 
   ${If} $Updating != "1"
-    !insertmacro Shortcut "$SMPROGRAMS\${NAME}.lnk"
+    !insertmacro Shortcut "${MENU}\${NAME}.lnk"
     ${If} $Passive == "1"
       Call DesktopShortcut
     ${EndIf}
@@ -241,8 +246,8 @@ Section "un.${NAME}"
   Delete "$INSTDIR\${HOSTEXE}.old"
   Delete "$INSTDIR\uninstall.exe"
   RMDir "$INSTDIR"
-  Delete "$SMPROGRAMS\${NAME}.lnk"
-  Delete "$DESKTOP\${NAME}.lnk"
+  Delete "${MENU}\${NAME}.lnk"
+  Delete "${DESK}\${NAME}.lnk"
   DeleteRegKey HKCU "${UNINSTALL}"
   DeleteRegValue HKCU "${RUN}" "${ENTRY}"
   DeleteRegValue HKCU "${RUN_APPROVED}" "${ENTRY}"

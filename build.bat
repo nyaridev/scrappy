@@ -1,7 +1,8 @@
 @echo off
 rem Builds Scrappy for Windows into release\: the installer and the browser extension's zips for Chrome, Brave, Edge
 rem and Firefox, for a local try and for the release workflow, which signs the installer (ADR-0044). macOS and Linux are
-rem built on GitHub: push a v* tag (.github/workflows/release.yml). Needs Rust, Node, pnpm and NSIS (nsis.sourceforge.io).
+rem built on GitHub: push a v* tag (.github/workflows/release.yml). Needs Rust, Node, pnpm, Python and NSIS
+rem (nsis.sourceforge.io).
 setlocal
 cd /d "%~dp0"
 
@@ -10,6 +11,7 @@ if not exist "%NSIS%" (
   echo NSIS isn't installed: get it from nsis.sourceforge.io, then run this again.
   goto :fail
 )
+python -B scripts\test-installer.py "%NSIS%" || goto :fail
 for /f "tokens=2 delims== " %%v in ('findstr /b /c:"version = " Cargo.toml') do set "VERSION=%%~v"
 
 cargo build --locked --release -p scrappy -p scrappy-host --features scrappy/installed || goto :fail
