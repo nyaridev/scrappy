@@ -21,9 +21,9 @@ pub use thumb::Thumb;
 // ── Imports ───────────────────────────────
 use iro_ui::rune::{El, ScrollSpec, col, row};
 use iro_ui::style::Look;
-use iro_ui::{Button, Panel, SectionTitle, Variant, Within, icons};
+use iro_ui::{Button, EmptyState, Panel, SectionTitle, Variant, Within, icons};
 
-use crate::app::App;
+use crate::app::{self, App, View};
 use crate::format;
 use crate::theme::{px, words};
 
@@ -54,6 +54,13 @@ pub fn dialog_body(s: &App, inside: El) -> El {
 /// Quiet words beside or under something.
 pub fn note(within: &impl Within, s: impl Into<String>) -> El {
     words(within, s, "--iro-text-sm", "--iro-fg-3")
+}
+
+/// A library without a file yet, and the way to its first.
+pub fn no_downloads(look: &Look) -> El {
+    let go = Button::new("Download a link").key("first-download").variant(Variant::Primary).icon(&icons::DOWNLOAD);
+    let go = go.on_press(|s: &mut App| app::show(s, View::Download));
+    EmptyState::new("No downloads yet").icon(&icons::IMAGES).action(move |c| vec![go.build(c)]).build(look)
 }
 
 /// A card with `inside` under each other.

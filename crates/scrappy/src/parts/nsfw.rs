@@ -6,6 +6,7 @@ use iro_ui::{MenuAction, MenuEntry, icons};
 use scrappy_core::library::{self, NsfwShow};
 
 use crate::app::{self, App};
+use crate::pictures::Source;
 
 // ── Constants ─────────────────────────────
 pub const IS: &str = "Mark as NSFW";
@@ -15,6 +16,11 @@ pub const IS_NOT: &str = "Mark as not NSFW";
 /// Whether a file that's `nsfw` shows blurred.
 pub fn covered(s: &App, nsfw: bool) -> bool {
     nsfw && s.settings.preferences.nsfw.show == NsfwShow::Blur
+}
+
+/// The picture of the library file at `path`: blurred when it's covered.
+pub fn picture(s: &App, path: &str, nsfw: bool) -> Source {
+    if covered(s, nsfw) { Source::Blurred(path.into()) } else { Source::File(path.into()) }
 }
 
 /// The menu entry for a file; none when it would change nothing that shows.

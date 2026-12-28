@@ -16,7 +16,7 @@ use crate::app::{App, View};
 use crate::parts::menu::{Menu, with_menu};
 use crate::parts::room::tiles;
 use crate::parts::tile::Tile;
-use crate::parts::{fields, files, kind, note, nsfw};
+use crate::parts::{fields, files, kind, no_downloads, note, nsfw};
 use crate::shell::{Confirm, center, page};
 use crate::theme::px;
 use crate::{duplicates, format, viewer};
@@ -35,6 +35,8 @@ const TAGS: usize = 300;
 const TILE: f32 = 190.0;
 /// A tile's words, about, for the height of rows not drawn yet.
 const WORDS: f32 = 52.0;
+/// How many rows past one that's drawn have their pictures loaded, so they're there when they scroll into view.
+const AHEAD: usize = 3;
 /// Beside the folders, a page narrower than this has the search on a line of its own once there's a tag filter.
 const ONE_LINE: f32 = 680.0;
 const DELETE: &str = "Delete";
@@ -125,8 +127,11 @@ fn grid(s: &App, look: &Rc<Look>, gap: f32) -> El {
         width * 9.0 / 16.0 + WORDS + gap,
         |_: &App, i| format!("tiles-{i}").into(),
         move |s: &App, i| {
-            let items = s.gallery.items.iter().skip(i * columns).take(columns);
-            let mut cells: Vec<El> = items.map(|item| tile(s, &look, item)).collect();
+            let items = |row: usize| s.gallery.items.iter().skip(row * columns).take(columns);
+            for row in [Some(i + AHEAD), i.checked_sub(AHEAD)].into_iter().flatten() {
+                items(row).for_each(|item| s.pictures.ahead(nsfw::picture(s, &item.path, item.nsfw)));
+            }
+            let mut cells: Vec<El> = items(i).map(|item| tile(s, &look, item)).collect();
             cells.resize_with(columns, el);
             tiles(columns, (gap, gap), cells).pb(gap)
         },
@@ -149,7 +154,7 @@ pub fn view(s: &App, look: &Rc<Look>, layer: &mut Vec<El>) -> El {
     } else if !gallery.loaded {
         center(look, Spinner::new().build(&**look))
     } else if gallery.items.is_empty() {
-        center(look, empty(if gallery.narrowed() { "Nothing matches" } else { "No downloads yet" }).build(&**look))
+        center(look, if gallery.narrowed() { empty("Nothing matches").build(&**look) } else { no_downloads(look) })
     } else {
         page::scroller(s, View::Gallery).child(grid(s, look, gap).pr(gap).pt(2.0))
     };

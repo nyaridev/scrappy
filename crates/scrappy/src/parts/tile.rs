@@ -9,7 +9,6 @@ use iro_ui::{Badge, headless, icons, tooltip};
 
 use super::{Thumb, files, finds, kind, note, nsfw};
 use crate::app::App;
-use crate::pictures::Source;
 use crate::theme::{color, px, words};
 
 // ── Types ─────────────────────────────────
@@ -29,8 +28,8 @@ impl Tile<'_> {
         let kind = kind(self.kind);
         let space = |n: u8| px(look, &format!("--iro-space-{n}"));
         let covered = nsfw::covered(s, self.nsfw);
-        let source = if covered { Source::Blurred(self.path.into()) } else { Source::File(self.path.into()) };
-        let thumb = Thumb::new(Some(source), kind.icon).whole().icon_size(28.0).build(s, look);
+        let thumb =
+            Thumb::new(Some(nsfw::picture(s, self.path, self.nsfw)), kind.icon).whole().icon_size(28.0).build(s, look);
         let badge = finds::solid(look, Badge::new(kind.one).icon(kind.icon));
         let badge = el().pin(Some(space(2)), None, None, Some(space(2))).child(badge).inert();
         let radius = px(look, "--iro-radius-lg");

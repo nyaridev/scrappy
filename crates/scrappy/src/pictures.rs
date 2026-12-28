@@ -1,6 +1,6 @@
 //! Pictures: the small pictures of the window: library files, a list's videos, finds and downloads. A page asks for one
-//! as it draws it; the last asked for loads first, so what's on screen comes before what was scrolled past. The ones
-//! used last are kept.
+//! as it draws it; the last asked for loads first, so what's on screen comes before what was scrolled past. A page that
+//! scrolls asks for what's near too, which loads after the rest. The ones used last are kept.
 
 // ── Imports ───────────────────────────────
 use std::cell::{Cell, RefCell};
@@ -56,6 +56,8 @@ struct Slot {
     picture: Picture,
     /// When it was asked for last, counted in askings.
     used: u64,
+    /// A page draws it, so its arrival shows; else it was only asked for ahead.
+    drawn: bool,
 }
 
 /// What a source came to: a file to read, or its bytes.
@@ -155,10 +157,18 @@ impl Pictures {
         let mut slots = self.slots.borrow_mut();
         if let Some(slot) = slots.get_mut(&source) {
             slot.used = used;
+            if !std::mem::replace(&mut slot.drawn, true) && matches!(slot.picture, Picture::Loading) {
+                // It was asked for ahead and is wanted now: before the others.
+                let mut waiting = self.waiting.borrow_mut();
+                if let Some(at) = waiting.iter().position(|one| *one == source) {
+                    waiting.remove(at);
+                    waiting.push(source);
+                }
+            }
             return slot.picture.clone();
         }
         let picture = if self.backend.is_live() { Picture::Loading } else { made_up(&self.images, &source) };
-        slots.insert(source.clone(), Slot { picture: picture.clone(), used });
+        slots.insert(source.clone(), Slot { picture: picture.clone(), used, drawn: true });
         if self.backend.is_live() {
             let mut waiting = self.waiting.borrow_mut();
             waiting.push(source);
@@ -169,6 +179,24 @@ impl Pictures {
             self.load();
         }
         picture
+    }
+
+    /// Loads a picture that's about to scroll into view, after those that are.
+    pub fn ahead(&self, source: Source) {
+        let used = self.asked.replace(self.asked.get() + 1);
+        let mut slots = self.slots.borrow_mut();
+        if let Some(slot) = slots.get_mut(&source) {
+            slot.used = used;
+            return;
+        }
+        let mut waiting = self.waiting.borrow_mut();
+        if waiting.len() >= WAITING || !self.backend.is_live() {
+            return;
+        }
+        slots.insert(source.clone(), Slot { picture: Picture::Loading, used, drawn: false });
+        waiting.insert(0, source);
+        drop((waiting, slots));
+        self.load();
     }
 
     #[cfg(test)]
@@ -215,8 +243,10 @@ impl Pictures {
         self.load();
         let old = library != self.library && source.in_library();
         let slots = self.slots.get_mut();
+        let mut shows = false;
         if let Some(slot) = slots.get_mut(&source).filter(|_| !old) {
             slot.picture = image.map_or(Picture::None, Picture::Ready);
+            shows = slot.drawn;
         }
         if slots.len() > KEPT {
             let mut used: Vec<u64> = slots.values().map(|slot| slot.used).collect();
@@ -224,7 +254,9 @@ impl Pictures {
             let oldest = used[DROPPED];
             slots.retain(|_, slot| slot.used >= oldest || matches!(slot.picture, Picture::Loading));
         }
-        self.arrived.get_or_insert(tx.clock());
+        if shows {
+            self.arrived.get_or_insert(tx.clock());
+        }
         tx.live_only();
     }
 }
@@ -239,4 +271,22 @@ pub fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
     }
     s.pictures.arrived = None;
     true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_picture_loaded_ahead_redraws_nothing_until_a_page_draws_it() {
+        let mut pictures = Pictures::new(Backend::default());
+        for (name, drawn) in [("near", false), ("seen", true)] {
+            let source = Source::File(name.into());
+            pictures.slots.get_mut().insert(source.clone(), Slot { picture: Picture::Loading, used: 0, drawn });
+            pictures.loading.set(1);
+            pictures.land(source.clone(), 0, None, &mut Tx::default());
+            assert_eq!(pictures.arrived.is_some(), drawn, "{name}");
+            assert!(matches!(pictures.get(source), Picture::None), "{name} is there once it's asked for");
+        }
+    }
 }
