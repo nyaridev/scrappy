@@ -33,8 +33,8 @@ const END: f64 = 0.2;
 const SETTLED: f64 = 0.15;
 /// A changed volume is saved once it has stayed this long, in seconds.
 const SAVED: f64 = 0.5;
-/// How long the player gets to let go of a copy before it's deleted.
-const RELEASED: Duration = Duration::from_secs(1);
+/// How long the player gets to let go of a file before it's deleted.
+pub const RELEASED: Duration = Duration::from_secs(1);
 
 // ── Types ─────────────────────────────────
 pub struct Playing {
@@ -42,7 +42,7 @@ pub struct Playing {
     pub audio: bool,
     copy: Option<ShownCopy>,
     /// How the file got to what the player takes.
-    how: Option<Remake>,
+    pub how: Option<Remake>,
     /// When the pointer or a key was last used, and whether that's long ago.
     moved: f64,
     pub resting: bool,
@@ -139,8 +139,67 @@ impl Playing {
         }
     }
 
+    /// Pauses it where it is.
     pub fn pause(&self) {
+        if !self.player.is_playing() {
+            return;
+        }
+        let at = self.player.time();
         self.player.pause();
+        // shortcut: Rune's player on Windows goes back to the start when a sound is paused; drop this once it stays.
+        if self.audio {
+            self.player.seek(at);
+        }
+    }
+
+    /// Plays or pauses; from the start again once it's over.
+    pub fn toggle(&mut self) {
+        if self.player.is_playing() {
+            return self.pause();
+        }
+        if self.over {
+            self.seek(0.0);
+        }
+        self.player.play();
+    }
+
+    /// Follows a drag along the bar.
+    pub fn drag(&mut self, to: f64, now: f64) {
+        let to = self.clamp(to);
+        (self.seeking, self.over) = (Some((to, now)), false);
+        self.player.seek_fast(to);
+    }
+
+    /// Moves what the controls show on, and says whether that changed; `None` when the system can't play the file.
+    pub fn advance(&mut self, now: f64, tx: &mut Tx) -> Option<bool> {
+        let state = self.player.state();
+        if let PlayerState::Failed(_) = state {
+            return None;
+        }
+        if let Some((to, since)) = self.seeking.filter(|(_, since)| now - since >= SETTLED) {
+            self.player.seek(to);
+            self.seeking = None;
+            self.moved = self.moved.max(since);
+        }
+        // shortcut: Rune stalls for seconds at the end of a video whose last frame is as late as its length, its time
+        // back at zero; drop the second half once it ends those at once.
+        let near = self.now.duration > 0.0 && self.now.time >= self.now.duration - END;
+        let moving = self.seeking.is_some() || self.player.is_seeking() || self.player.looping();
+        if state == PlayerState::Ended || (near && !moving && self.player.is_playing() && self.player.time() < END) {
+            self.player.pause();
+            self.over = true;
+        }
+        let playing = self.player.is_playing();
+        if playing || state == PlayerState::Loading || self.seeking.is_some() || self.player.is_seeking() {
+            Wake::Player.after(tx, EVERY);
+        }
+        let duration = self.player.duration().unwrap_or(0.0);
+        let next = Now { playing, time: self.time().min(duration), duration };
+        let changed = std::mem::replace(&mut self.now, next) != next;
+        if changed {
+            self.changed = now;
+        }
+        Some(changed)
     }
 
     /// Ends it; the copy it played goes once the player has let go of the file.
@@ -181,13 +240,7 @@ impl Playing {
 
 pub fn toggle(s: &mut App) {
     if let Some(playing) = playing(s) {
-        if playing.player.is_playing() {
-            return playing.player.pause();
-        }
-        if playing.over {
-            playing.seek(0.0);
-        }
-        playing.player.play();
+        playing.toggle();
     }
 }
 
@@ -195,15 +248,6 @@ pub fn toggle(s: &mut App) {
 pub fn jump(s: &mut App, by: f64) {
     if let Some(playing) = playing(s) {
         playing.seek(playing.time() + by);
-    }
-}
-
-/// Follows a drag along the bar.
-pub fn drag(s: &mut App, to: f64, now: f64) {
-    if let Some(playing) = playing(s) {
-        let to = playing.clamp(to);
-        (playing.seeking, playing.over) = (Some((to, now)), false);
-        playing.player.seek_fast(to);
     }
 }
 
@@ -281,7 +325,7 @@ pub fn key(s: &mut App, key: &Key, tx: &mut Tx) -> bool {
     match (key, letter.as_str()) {
         (Key::Media(MediaKey::PlayPause), _) | (_, " " | "k") => toggle(s),
         (Key::Media(MediaKey::Play), _) => own.player.play(),
-        (Key::Media(MediaKey::Pause | MediaKey::Stop), _) => own.player.pause(),
+        (Key::Media(MediaKey::Pause | MediaKey::Stop), _) => own.pause(),
         (_, "j") => jump(s, -JUMP),
         (_, "l") => jump(s, JUMP),
         (_, ",") => frame(s, -1),
@@ -300,8 +344,8 @@ pub fn key(s: &mut App, key: &Key, tx: &mut Tx) -> bool {
 pub fn poll(s: &mut App, view: MediaView, now: f64, tx: &mut Tx) -> bool {
     let asked = s.viewer.as_mut().map(|viewer| (viewer.seek_to.take(), viewer.volume_to.take()));
     let (seek, volume) = asked.unwrap_or_default();
-    if let Some(to) = seek {
-        drag(s, to, now);
+    if let Some((to, playing)) = seek.zip(playing(s)) {
+        playing.drag(to, now);
     }
     if let Some(volume) = volume {
         set_volume(s, volume, now);
@@ -316,37 +360,14 @@ pub fn poll(s: &mut App, view: MediaView, now: f64, tx: &mut Tx) -> bool {
     let Some(State { shows: Shows::Playing(own), speeds_open, .. }) = s.viewer.as_mut().filter(|_| live) else {
         return asked;
     };
-    let state = own.player.state();
-    if let PlayerState::Failed(_) = state {
+    let Some(changed) = own.advance(now, tx) else {
         let how = own.how;
         cant(s, view, how);
         return true;
-    }
-    if let Some((to, since)) = own.seeking.filter(|(_, since)| now - since >= SETTLED) {
-        own.player.seek(to);
-        own.seeking = None;
-        own.moved = own.moved.max(since);
-    }
-    // shortcut: Rune stalls for seconds at the end of a video whose last frame is as late as its length, its time back
-    // at zero; drop the second half once it ends those at once.
-    let near = own.now.duration > 0.0 && own.now.time >= own.now.duration - END;
-    let moving = own.seeking.is_some() || own.player.is_seeking() || own.player.looping();
-    if state == PlayerState::Ended || (near && !moving && own.player.is_playing() && own.player.time() < END) {
-        own.player.pause();
-        own.over = true;
-    }
-    let playing = own.player.is_playing();
-    if playing || state == PlayerState::Loading || own.seeking.is_some() || own.player.is_seeking() {
-        Wake::Player.after(tx, EVERY);
-    }
-    let duration = own.player.duration().unwrap_or(0.0);
-    let next = Now { playing, time: own.time().min(duration), duration };
+    };
+    let playing = own.now.playing;
     let resting = playing && !own.audio && !*speeds_open && now - own.moved > REST;
-    let changed = std::mem::replace(&mut own.now, next) != next;
     let rested = std::mem::replace(&mut own.resting, resting) != resting;
-    if changed {
-        own.changed = now;
-    }
     // Rune only sees that a video ended as it draws once more after the last frame.
     let still = playing && !own.audio && now - own.changed > STILL;
     // Hidden controls don't move, and neither does a page that isn't open.

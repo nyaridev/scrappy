@@ -25,6 +25,8 @@ notify-debouncer-mini = "0.7.0"
 regex = "1.13.1"
 reqwest = { version = "0.13", features = ["socks"] }
 scrappy-nsfw = { path = "../scrappy-nsfw" }
+# Comes with image_hasher as well.
+rustfft = "6.4.1"
 rusqlite = { version = "0.41.1", features = ["bundled"] }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"

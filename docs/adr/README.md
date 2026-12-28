@@ -81,6 +81,7 @@ the base; `tools` → `media` → `grab`/`crawl`/`hunt` build on them; `vault` a
 | [0044](0044-native-window-on-rune.md) | A native window in Rust, on Rune and iro-ui | Accepted |
 | [0045](0045-quitting-asks-and-cleans-up.md) | Quitting asks while something runs, and cleans up | Accepted |
 | [0046](0046-nsfw-check-and-video-tags.md) | Scrappy checks for NSFW files itself and blurs or hides them; videos keep their site's tags | Accepted |
+| [0047](0047-audio-duplicates.md) | The duplicate finder compares audio too, by the sound itself | Accepted |
 
 ## Milestones
 
@@ -114,6 +115,7 @@ the base; `tools` → `media` → `grab`/`crawl`/`hunt` build on them; `vault` a
 | M25 | Tauri and React out: docs, rules, CI | done |
 | M26 | Measured improvement pass | done |
 | M27 | NSFW files blurred or hidden, videos filtered by tag | done |
+| M28 | Find duplicates in audio | done |
 
 ### M15: Change the library folder in Settings
 
@@ -162,6 +164,8 @@ the base; `tools` → `media` → `grab`/`crawl`/`hunt` build on them; `vault` a
   the PC running the tests); try it once in the app. It reads JPEG, PNG, WebP, GIF, BMP and TIFF; AVIF and HEIC
   are skipped. A picture edited in place keeps its old hash until it's downloaded again. Every pair is compared,
   which is fine to tens of thousands of pictures.
+- Audio duplicates: the limits are set on generated songs only (ADR-0047). Try a real music library once, and look at
+  what's found at each step before moving anything.
 - Crawl: plain HTTP only; Chrome mode for script-heavy sites waits until a site needs it (ADR-0008). Links are
   sorted by their extension, so a CDN image link without one is missed (an `img` or `video` is listed whatever its
   link). The Scrape view shows the folder; opening the Gallery filtered to it isn't built.

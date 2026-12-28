@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 
 use super::catalog;
 use super::disk::DiskFile;
+use super::sounds::drop_sounds;
 
 // ── Constants ─────────────────────────────
 /// A file's most tags, and a tag's most characters: some videos carry hundreds, or whole sentences.
@@ -138,7 +139,7 @@ pub(super) fn drop_marks(connection: &Connection, path: &str) -> rusqlite::Resul
         let sql = format!("DELETE FROM {table} WHERE path = ?1 OR substr(path, 1, length(?2)) = ?2");
         connection.execute(&sql, params![path, format!("{path}/")])?;
     }
-    Ok(())
+    drop_sounds(connection, path)
 }
 
 // ── Public API ────────────────────────────

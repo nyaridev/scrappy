@@ -1,5 +1,6 @@
-//! View: the duplicate finder's page: Back, how alike copies must be and the scan, then the groups of copies side by side,
-//! the best first and marked. A click on a copy picks it for the trash or keeps it.
+//! View: the duplicate finder's page: Back, what to look through, how alike copies must be and the scan, then the groups
+//! of copies, pictures side by side and sounds as rows (`sounds.rs`), the best first and marked. A click on a copy picks
+//! it for the trash or keeps it.
 
 // ── Imports ───────────────────────────────
 use std::rc::Rc;
@@ -10,9 +11,9 @@ use iro_ui::{
     Badge, BadgeTone, Button, Divider, EmptyState, IconButton, IconSize, MenuEntry, ProgressBar, Segmented,
     SegmentedOption, SegmentedSize, Variant, headless, icons, tooltip,
 };
-use scrappy_core::dedupe::{Picture, Strictness};
+use scrappy_core::dedupe::{Copy, Group, Kinds, Picture, Strictness};
 
-use super::{State, close, start, toggle, trash};
+use super::{State, close, sounds, start, toggle, trash};
 use crate::app::{App, View};
 use crate::format;
 use crate::parts::menu::{Menu, with_menu};
@@ -26,9 +27,12 @@ use crate::theme::{color, px, title, words};
 // ── Constants ─────────────────────────────
 const STRICTNESS: [(Strictness, &str); 3] =
     [(Strictness::Strict, "Strict"), (Strictness::Normal, "Normal"), (Strictness::Loose, "Loose")];
+const KINDS: [(Kinds, &str); 3] = [(Kinds::All, "All"), (Kinds::Pictures, "Pictures"), (Kinds::Audio, "Audio")];
 const COPY: f32 = 200.0;
 /// A copy's words and the line under its group, about, for the height of groups not drawn yet.
 const WORDS: f32 = 90.0;
+/// The same for a group of two sounds.
+const SOUNDS: f32 = 140.0;
 
 // ── Private helpers ───────────────────────
 fn bar(s: &App, look: &Look, page: &State) -> El {
@@ -43,6 +47,17 @@ fn bar(s: &App, look: &Look, page: &State) -> El {
             page.strictness = *one;
         }
     });
+    let now = KINDS.iter().find(|(one, _)| *one == page.kinds).map_or("", |(_, label)| label);
+    let options = KINDS.map(|(_, label)| SegmentedOption::new(label, label));
+    let kinds = Segmented::new("duplicates-kinds", &options, now);
+    let kinds = kinds.size(SegmentedSize::Sm).label("Look through").disabled(page.since.is_some());
+    let kinds = kinds.on_pick(|s: &mut App, picked: &str| {
+        let found = KINDS.iter().find(|(_, label)| *label == picked);
+        if let (Some(page), Some((one, _))) = (&mut s.duplicates, found) {
+            page.kinds = *one;
+        }
+    });
+    let kinds = page.folder.is_none().then(|| kinds.build(look));
     let go = match page.job.filter(|_| page.running) {
         Some(id) => stop_button(s, id),
         None => {
@@ -56,7 +71,20 @@ fn bar(s: &App, look: &Look, page: &State) -> El {
     let folder = page.folder.as_ref().map(|folder| note(look, folder.as_str()).truncate());
     let title = row().grow(1.0).min_w(0.0).gap(gap).items_center().child(title).children(folder);
     let line = row().w_full().gap(gap).items_center().child(back.build(look)).child(title);
-    line.child(alike.build(look)).child(go.build(look))
+    line.children(kinds).child(alike.build(look)).child(go.build(look))
+}
+
+/// `el` with the menu of the file at `path`.
+pub(super) fn with_file_menu(el: El, path: &str) -> El {
+    let own = path.to_string();
+    with_menu(el, format!("copy-menu-{own}"), move |_| {
+        let path = own.clone();
+        let entries = [files::open_action(), files::show_action()].map(MenuEntry::Action);
+        Some(Menu::new(entries.into(), move |s, picked, _| match picked {
+            files::OPEN => files::open(s, &path),
+            _ => files::show(s, &path),
+        }))
+    })
 }
 
 fn copy(s: &App, look: &Look, page: &State, picture: &Picture, best: bool) -> El {
@@ -79,37 +107,43 @@ fn copy(s: &App, look: &Look, page: &State, picture: &Picture, best: bool) -> El
     let (path, own) = (picture.path.clone(), picture.path.clone());
     let tile = headless::Button::new(tile.key(format!("copy-{path}"))).label(format!("Trash {}", picture.name));
     let tile = tile.pressed(on).on_press(move |s: &mut App| toggle(s, &path)).build().w_full();
-    with_menu(tile, format!("copy-menu-{own}"), move |_| {
-        let path = own.clone();
-        let entries = [files::open_action(), files::show_action()].map(MenuEntry::Action);
-        Some(Menu::new(entries.into(), move |s, picked, _| match picked {
-            files::OPEN => files::open(s, &path),
-            _ => files::show(s, &path),
-        }))
-    })
+    with_file_menu(tile, &own)
 }
 
 /// The groups under each other, a line between them.
-fn groups(s: &App, look: &Rc<Look>, found: &[Vec<Picture>]) -> El {
+fn groups(s: &App, look: &Rc<Look>, found: &[Group]) -> El {
     let gap = px(&**look, "--iro-space-4");
     let columns = s.room.columns(gap * 2.0, WIDE, COPY, gap);
     let width = (WIDE - gap * (columns - 1) as f32) / columns as f32;
-    let keys: Rc<[String]> = found.iter().map(|group| format!("group-{}", group[0].path)).collect();
+    let keys: Rc<[String]> = found.iter().map(|group| format!("group-{}", group.copies[0].path())).collect();
+    let pictures = found.iter().any(|group| group.best.is_none());
+    let about = if pictures { width * 9.0 / 16.0 + WORDS } else { SOUNDS };
     let look = look.clone();
     col().w_full().role("list").label("Copies").growth(GrowthSpec::default()).key("groups").virtual_rows(
         keys.len(),
-        width * 9.0 / 16.0 + WORDS,
+        about,
         move |_: &App, i| keys[i].clone().into(),
         move |s: &App, i| {
             let page = s.duplicates.as_ref();
             let Some((page, group)) = page.and_then(|page| Some((page, page.groups.as_ref()?.get(i)?))) else {
                 return el();
             };
-            let mut cells: Vec<El> =
-                group.iter().enumerate().map(|(at, picture)| copy(s, &look, page, picture, at == 0)).collect();
-            cells.resize_with(cells.len().max(columns), el);
+            let mut pictures = Vec::new();
+            let mut heard = Vec::new();
+            for (at, one) in group.copies.iter().enumerate() {
+                match one {
+                    Copy::Picture(picture) => pictures.push(copy(s, &look, page, picture, at == 0)),
+                    Copy::Sound(sound) => heard.push(sound),
+                }
+            }
+            let copies = if heard.is_empty() {
+                pictures.resize_with(pictures.len().max(columns), el);
+                tiles(columns, (gap, gap), pictures)
+            } else {
+                sounds::group(&look, page, &heard, group.best)
+            };
             let line = Divider::new().build(&*look);
-            col().w_full().gap(gap).pb(gap).role("listitem").child(tiles(columns, (gap, gap), cells)).child(line)
+            col().w_full().gap(gap).pb(gap).role("listitem").child(copies).child(line)
         },
     )
 }
@@ -135,7 +169,7 @@ fn progress(s: &App, look: &Look, page: &State) -> El {
     let total = report.and_then(|report| Some((report.done, report.total.filter(|total| *total > 0)?)));
     let share = total.map(|(done, total)| (done as f64 / total as f64) as f32);
     let said =
-        total.map(|(done, total)| format!("{} of {}", format::number(done), format::count(total, "picture", false)));
+        total.map(|(done, total)| format!("{} of {}", format::number(done), format::count(total, "file", false)));
     let said = [Some(said.unwrap_or("Starting".into())), report.and_then(|report| report.message.clone())];
     let bar = ProgressBar::new(share).label("Scan progress").build(look).w_full();
     col().w_full().gap(px(look, "--iro-space-2")).child(bar).child(note(look, format::facts(said)).truncate())
@@ -150,6 +184,10 @@ pub fn view(s: &App, look: &Rc<Look>, from: View, layer: &mut Vec<El>) -> Option
         let space = px(&**look, "--iro-space-6");
         row().w_full().justify_center().py(space).child(empty.build(&**look))
     };
+    let unheard = (page.unheard > 0).then(|| {
+        let files = format::count(page.unheard as u64, "audio file", false);
+        note(&**look, format!("{files} left out: FFmpeg is missing"))
+    });
     if page.running {
         parts.push(progress(s, look, page));
     } else if let Some(why) = &page.error {
@@ -158,8 +196,11 @@ pub fn view(s: &App, look: &Rc<Look>, from: View, layer: &mut Vec<El>) -> Option
         if found.is_empty() {
             let title = if page.cleaned { "No duplicates left" } else { "No duplicates found" };
             parts.push(centered(EmptyState::new(title).icon(&icons::CHECK_CIRCLE)));
+            parts.extend(unheard.map(|unheard| row().w_full().justify_center().child(unheard)));
         } else {
-            parts.extend([summary(look, page, found.len()), groups(s, look, found)]);
+            parts.push(summary(look, page, found.len()));
+            parts.extend(unheard);
+            parts.push(groups(s, look, found));
         }
     }
     if page.asking {

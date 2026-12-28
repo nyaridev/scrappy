@@ -1,7 +1,7 @@
 # ADR-0009: Hunt: source packs, query detection and duplicate removal
 
 **Status:** Partly superseded by [ADR-0013](0013-hunt-web-search-and-content-images.md): its sources and query
-detection. Duplicate removal still holds.
+detection. Duplicate removal still holds, for pictures; for audio see [ADR-0047](0047-audio-duplicates.md).
 **Date:** 2026-11-10
 
 ## Context

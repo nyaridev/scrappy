@@ -12,6 +12,7 @@ mod images;
 mod marks;
 mod relocate;
 mod remove;
+mod sounds;
 pub mod template;
 mod viewing;
 
@@ -24,4 +25,5 @@ pub use images::{ImageRow, forget, images, set_fingerprints};
 pub use marks::{NsfwOptions, NsfwShow, NsfwStrictness, describe, mark_nsfw, score, set_scores, unchecked};
 pub use relocate::{check_move, start_move};
 pub use remove::remove;
+pub use sounds::{SoundPairs, set_sound_pairs, set_sounds, sound_pairs, sounds};
 pub use viewing::MediaView;

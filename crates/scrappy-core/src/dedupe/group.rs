@@ -70,7 +70,8 @@ fn format_rank(format: &str) -> usize {
     FORMATS.iter().position(|names| names.contains(&format.as_str())).unwrap_or(FORMATS.len())
 }
 
-fn root(parents: &mut [usize], mut at: usize) -> usize {
+/// The one that stands for all of `at`'s.
+pub(super) fn root(parents: &mut [usize], mut at: usize) -> usize {
     while parents[at] != at {
         parents[at] = parents[parents[at]];
         at = parents[at];

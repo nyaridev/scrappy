@@ -49,6 +49,9 @@ opt-level = 3
 [profile.release.package.image_hasher]
 opt-level = 3
 
+[profile.release.package.rustfft]
+opt-level = 3
+
 [profile.release.package.image-webp]
 opt-level = 3
 

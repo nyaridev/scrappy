@@ -92,8 +92,10 @@ Use the real app on data of its own: `cargo run -- --data-dir C:/path/to/test`, 
       volume (↑ ↓) and mute (M), kept after a restart, speed 0.25× to 2×, loop, full screen (F, a double-click), Home and
       End. Its controls hide while a video plays and the pointer rests. A file that can't play says so.
 - [ ] Leaving the Gallery stops the video; coming back shows the same file.
-- [ ] Find duplicates: how alike (three steps), the groups with the best copy marked, pick what goes, move it to the
-      trash after asking.
+- [ ] Find duplicates: pictures, audio or both, how alike (three steps), the groups with the best copy marked, pick what
+      goes, move it to the trash after asking. Stop works.
+- [ ] Copies of a sound: why the best one is, and each plays, pauses and seeks there, one at a time. Another version of a
+      song isn't among them.
 
 ## 9. Downloads
 

@@ -18,6 +18,7 @@ mod probes;
 mod route;
 mod said;
 mod shown_copy;
+mod sound;
 mod stills;
 mod thumbnail;
 
@@ -30,5 +31,6 @@ pub use presets::{PresetInfo, presets};
 pub use probe::{ListEntry, Probe, Section};
 pub use probes::Probes;
 pub use shown_copy::{Remake, ShownCopy, shown_copy};
+pub use sound::{SOUND_RATE, Samples, SoundFacts, is_lossless, sound_facts};
 pub use stills::stills;
 pub use thumbnail::{Thumbnails, picture_bytes};

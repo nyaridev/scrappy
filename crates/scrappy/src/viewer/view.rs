@@ -204,7 +204,7 @@ pub fn view(s: &App, look: &Rc<Look>, layer: &mut Vec<El>) -> Option<El> {
     let md = IconSize::Md;
     let (open, show) = (viewer.path.clone(), viewer.path.clone());
     let open = move |s: &mut App| {
-        super::window_closed(s);
+        super::pause(s);
         files::open(s, &open);
     };
     let bar = row().w_full().gap(gap).items_center().child(row().grow(1.0).min_w(0.0).child(title));

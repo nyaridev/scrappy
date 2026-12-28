@@ -278,7 +278,8 @@ pub fn checked(s: &mut App, left: usize, tx: &mut Tx) {
 /// The window closed, however it was: without "Close to tray" that ends the app.
 pub fn closed(s: &mut App, tx: &mut Tx) {
     curtain::closed(s);
-    viewer::window_closed(s);
+    viewer::pause(s);
+    duplicates::pause(s);
     if !s.settings.preferences.close_to_tray {
         tx.quit();
     }

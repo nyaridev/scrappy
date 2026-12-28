@@ -3995,6 +3995,7 @@ dependencies = [
  "regex",
  "reqwest 0.13.5",
  "rusqlite",
+ "rustfft",
  "scrappy-nsfw",
  "serde",
  "serde_json",

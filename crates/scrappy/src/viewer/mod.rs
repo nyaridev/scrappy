@@ -19,6 +19,7 @@ use crate::app::{App, View};
 use crate::backend::Services;
 use crate::parts::nsfw;
 
+pub use player::{Playing, RELEASED};
 pub use view::{full_screen, view};
 
 // ── Constants ─────────────────────────────
@@ -76,15 +77,7 @@ async fn find(
     view: MediaView,
     how: Option<Remake>,
 ) -> Result<Found, String> {
-    let root = services.library()?;
-    let copy = match how {
-        Some(how) => Some(shown_copy(&services.toolbox, &root, &path, view, how).await?),
-        None => None,
-    };
-    let file = match &copy {
-        Some(copy) => copy.path.clone(),
-        None => library::locate(&root, &path)?,
-    };
+    let (file, copy) = located(&services, &path, view, how).await?;
     if view != MediaView::Picture {
         return Ok(Found::File(file, copy));
     }
@@ -99,8 +92,21 @@ async fn find(
     tokio::task::spawn_blocking(decode).await.map_err(|why| why.to_string())?
 }
 
+/// The library file at `path`, or with `how` a copy of it that the system can show, which is to be kept meanwhile.
+pub async fn located(
+    services: &Services,
+    path: &str,
+    view: MediaView,
+    how: Option<Remake>,
+) -> Result<(PathBuf, Option<ShownCopy>), String> {
+    let root = services.library()?;
+    let Some(how) = how else { return Ok((library::locate(&root, path)?, None)) };
+    let copy = shown_copy(&services.toolbox, &root, path, view, how).await?;
+    Ok((copy.path.clone(), Some(copy)))
+}
+
 /// What to try once `how` didn't work.
-fn next(how: Option<Remake>, view: MediaView) -> Option<Remake> {
+pub fn next(how: Option<Remake>, view: MediaView) -> Option<Remake> {
     match how {
         None => Some(Remake::Repack),
         Some(Remake::Repack) if view != MediaView::Picture => Some(Remake::Encode),
@@ -240,8 +246,8 @@ pub fn open(s: &mut App, path: &str) {
     show(s, &item);
 }
 
-/// The window closed: what plays pauses, as nothing is left to stop it with.
-pub fn window_closed(s: &mut App) {
+/// What plays pauses: the window closed and nothing is left to stop it with, or something else starts to play.
+pub fn pause(s: &mut App) {
     if let Some(State { shows: Shows::Playing(playing), .. }) = &s.viewer {
         playing.pause();
     }

@@ -1,5 +1,5 @@
 //! Scan: duplicate removal over the library as a job. Each picture in the catalog is hashed once (the hash is kept in
-//! the catalog), then grouped; the window takes the groups when the job ends. Copies the user lets go move to the
+//! the catalog), then grouped; audio files are compared by `sounds`; the window takes the groups when the job ends. Copies the user lets go move to the
 //! system trash and leave the catalog; nothing is deleted outright (ADR-0009). A hunt can remove its folder's copies
 //! itself, with strict matching (ADR-0027).
 
@@ -14,8 +14,10 @@ use serde::Deserialize;
 
 use super::fingerprint::{fingerprint, jpeg_quality};
 use super::group::{Picture, Strictness, groups};
+use super::sounds::{self, Best, Sound};
 use crate::jobs::{Job, JobId, Jobs};
-use crate::library::{self, ImageRow};
+use crate::library::{self, Disk, DiskFile, ImageRow};
+use crate::tools::Toolbox;
 
 // ── Constants ─────────────────────────────
 /// Pictures hashed at once: each holds its decoded picture (a 24-megapixel photo is about 100 MB) while it's hashed.
@@ -31,13 +33,47 @@ type Fingerprint = (u64, u32, u32);
 pub struct DuplicateRequest {
     /// A folder relative to the library root; `None` for the whole library.
     pub folder: Option<String>,
+    pub kinds: Kinds,
     pub strictness: Strictness,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Kinds {
+    #[default]
+    All,
+    Pictures,
+    Audio,
+}
+
+/// One of a group's files.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Copy {
+    Picture(Picture),
+    Sound(Sound),
+}
+
+/// Two or more copies, the best first.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Group {
+    pub copies: Vec<Copy>,
+    /// Why the first is the best, for sounds.
+    pub best: Option<Best>,
+}
+
+/// What a scan found.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Found {
+    /// Pictures, then sounds, the biggest groups of each first.
+    pub groups: Vec<Group>,
+    /// How many audio files were left out, as there's no FFmpeg.
+    pub unheard: usize,
 }
 
 /// Finished scans' groups, until the window takes them.
 #[derive(Clone, Default)]
 pub struct Duplicates {
-    found: Arc<Mutex<HashMap<JobId, Vec<Vec<Picture>>>>>,
+    found: Arc<Mutex<HashMap<JobId, Found>>>,
 }
 
 // ── State ─────────────────────────────────
@@ -71,8 +107,8 @@ fn picture(root: &Path, row: ImageRow) -> Option<(Picture, Option<Fingerprint>)>
 
 /// Hashes what isn't hashed yet, on every core, keeps the new hashes (also when cancelled, so the work isn't lost)
 /// and groups everything. Blocking: decoding pictures is CPU work.
-fn find(root: &Path, request: &DuplicateRequest, job: &Job) -> Result<Vec<Vec<Picture>>, String> {
-    let rows = library::images(root, request.folder.as_deref())?;
+fn find(root: &Path, folder: Option<&str>, strictness: Strictness, job: &Job) -> Result<Vec<Vec<Picture>>, String> {
+    let rows = library::images(root, folder)?;
     let total = rows.len() as u64;
     let (next, done) = (AtomicUsize::new(0), AtomicU64::new(0));
     let cores = std::thread::available_parallelism().map_or(1, NonZeroUsize::get);
@@ -105,15 +141,60 @@ fn find(root: &Path, request: &DuplicateRequest, job: &Job) -> Result<Vec<Vec<Pi
     }
     job.items(total, Some(total), None);
     read.sort_by_key(|(index, ..)| *index);
-    Ok(groups(read.into_iter().map(|(_, picture, _)| picture).collect(), request.strictness))
+    Ok(groups(read.into_iter().map(|(_, picture, _)| picture).collect(), strictness))
+}
+
+/// The audio files the Gallery shows, of the whole library or `folder`.
+fn audio(disk: &Disk, root: &Path, folder: Option<&str>) -> Result<Vec<DiskFile>, String> {
+    let prefix = folder.map(|folder| format!("{}/", folder.trim_matches('/')));
+    let wanted = |file: &&DiskFile| {
+        library::kind_of(&file.path) == "audio" && prefix.as_deref().is_none_or(|prefix| file.path.starts_with(prefix))
+    };
+    Ok(disk.files(root)?.iter().filter(wanted).cloned().collect())
+}
+
+/// Everything that was asked for, pictures first.
+async fn look(
+    toolbox: Toolbox,
+    disk: Disk,
+    root: PathBuf,
+    request: DuplicateRequest,
+    job: Job,
+) -> Result<Found, String> {
+    let DuplicateRequest { folder, kinds, strictness } = request;
+    let mut found = Found::default();
+    let stopped = |e: tokio::task::JoinError| format!("The scan stopped: {e}");
+    if kinds != Kinds::Audio {
+        let (root, folder, job) = (root.clone(), folder.clone(), job.clone());
+        let pictures = move || find(&root, folder.as_deref(), strictness, &job);
+        let pictures = tokio::task::spawn_blocking(pictures).await.map_err(stopped)??;
+        let group =
+            |copies: Vec<Picture>| Group { copies: copies.into_iter().map(Copy::Picture).collect(), best: None };
+        found.groups.extend(pictures.into_iter().map(group));
+    }
+    if kinds != Kinds::Pictures {
+        let own = root.clone();
+        let files =
+            tokio::task::spawn_blocking(move || audio(&disk, &own, folder.as_deref())).await.map_err(stopped)??;
+        if files.len() > 1 && !sounds::can_hear(&toolbox) {
+            found.unheard = files.len();
+        } else if files.len() > 1 {
+            let sounds = sounds::find(&toolbox, &root, files, strictness, &job).await?;
+            let group = |(best, copies): (Best, Vec<Sound>)| Group {
+                copies: copies.into_iter().map(Copy::Sound).collect(),
+                best: Some(best),
+            };
+            found.groups.extend(sounds.into_iter().map(group));
+        }
+    }
+    Ok(found)
 }
 
 /// Every copy but the best of each group in `folder`, matched as strictly as set: the ones a hunt removes.
 fn extra_copies(root: &Path, folder: &str, job: &Job) -> Result<Vec<String>, String> {
     let set = usize::from(AUTO.load(Ordering::Relaxed));
     let strictness = [Strictness::Strict, Strictness::Normal, Strictness::Loose][set];
-    let request = DuplicateRequest { folder: Some(folder.to_string()), strictness };
-    Ok(find(root, &request, job)?
+    Ok(find(root, Some(folder), strictness, job)?
         .into_iter()
         .flat_map(|group| group.into_iter().skip(1).map(|picture| picture.path))
         .collect())
@@ -130,24 +211,39 @@ pub fn set_auto_strictness(strictness: Strictness) {
     AUTO.store(index, Ordering::Relaxed);
 }
 
+impl Copy {
+    /// Relative to the library root.
+    pub fn path(&self) -> &str {
+        match self {
+            Copy::Picture(picture) => &picture.path,
+            Copy::Sound(sound) => &sound.path,
+        }
+    }
+}
+
 impl Duplicates {
     /// Starts a scan of the library at `root` as a job and returns its id; take the groups with `take` once it ends.
     /// Must be called inside a Tokio runtime.
-    pub fn start(&self, jobs: &Arc<Jobs>, root: PathBuf, request: DuplicateRequest) -> JobId {
-        let found = self.found.clone();
+    pub fn start(
+        &self,
+        jobs: &Arc<Jobs>,
+        toolbox: &Toolbox,
+        disk: &Disk,
+        root: PathBuf,
+        request: DuplicateRequest,
+    ) -> JobId {
+        let (found, toolbox, disk) = (self.found.clone(), toolbox.clone(), disk.clone());
         jobs.start(move |job| async move {
             let id = job.id();
-            let groups = tokio::task::spawn_blocking(move || find(&root, &request, &job))
-                .await
-                .map_err(|e| format!("The scan stopped: {e}"))??;
-            tracing::info!("Found {} groups of duplicate pictures", groups.len());
-            found.lock().unwrap_or_else(PoisonError::into_inner).insert(id, groups);
+            let all = look(toolbox, disk, root, request, job).await?;
+            tracing::info!("Found {} groups of duplicates", all.groups.len());
+            found.lock().unwrap_or_else(PoisonError::into_inner).insert(id, all);
             Ok(())
         })
     }
 
-    /// The groups a finished scan found, best copy first in each; once.
-    pub fn take(&self, id: JobId) -> Option<Vec<Vec<Picture>>> {
+    /// What a finished scan found; once.
+    pub fn take(&self, id: JobId) -> Option<Found> {
         self.found.lock().unwrap_or_else(PoisonError::into_inner).remove(&id)
     }
 }
@@ -180,7 +276,7 @@ pub fn trash(root: &Path, paths: &[String]) -> Result<u32, String> {
         }
     }
     library::forget(root, &moved)?;
-    tracing::info!("Moved {} duplicate pictures to the trash", moved.len());
+    tracing::info!("Moved {} duplicates to the trash", moved.len());
     match failed {
         Some(error) => Err(error),
         None => Ok(u32::try_from(moved.len()).unwrap_or(u32::MAX)),
@@ -189,10 +285,11 @@ pub fn trash(root: &Path, paths: &[String]) -> Result<u32, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{DuplicateRequest, Duplicates};
+    use super::{Copy, DuplicateRequest, Duplicates, Kinds};
     use crate::dedupe::Strictness;
     use crate::jobs::{JobEvent, JobResult, Jobs};
-    use crate::library::{self, Record};
+    use crate::library::{self, Disk, Record};
+    use crate::tools::Toolbox;
     use image::{ImageFormat, Rgb, RgbImage};
     use std::fs;
     use std::sync::{Arc, Mutex};
@@ -246,16 +343,17 @@ mod tests {
             }
         }));
         let duplicates = Duplicates::default();
-        let request = DuplicateRequest { folder: None, strictness: Strictness::Normal };
-        let id = duplicates.start(&jobs, root.clone(), request);
+        let request = DuplicateRequest { folder: None, kinds: Kinds::Pictures, strictness: Strictness::Normal };
+        let (toolbox, disk) = (Toolbox::new(root.join("tools")), Disk::new(Arc::new(|| {})));
+        let id = duplicates.start(&jobs, &toolbox, &disk, root.clone(), request);
         while ended.lock().unwrap().is_empty() {
             tokio::time::sleep(Duration::from_millis(50)).await;
         }
         assert_eq!(ended.lock().unwrap()[0], JobResult::Done);
-        let groups = duplicates.take(id).unwrap();
-        let names: Vec<Vec<&str>> = groups.iter().map(|g| g.iter().map(|p| p.path.as_str()).collect()).collect();
+        let groups = duplicates.take(id).unwrap().groups;
+        let names: Vec<Vec<&str>> = groups.iter().map(|g| g.copies.iter().map(Copy::path).collect()).collect();
         assert_eq!(names, [["Images/a/cat.png", "Images/b/cat.jpg"]]);
-        assert!(groups[0][1].quality.is_some());
+        assert!(matches!(&groups[0].copies[1], Copy::Picture(picture) if picture.quality.is_some()));
         assert!(duplicates.take(id).is_none());
         assert!(library::images(&root, None).unwrap().iter().all(|row| row.fingerprint.is_some()));
     }

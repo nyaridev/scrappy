@@ -54,6 +54,23 @@ const MIGRATIONS: &[&str] = &[
         PRIMARY KEY (path, tag)
     ) WITHOUT ROWID;
 ",
+    "
+    -- For finding copies of sounds (ADR-0047), by path as above.
+    CREATE TABLE sounds (
+        path       TEXT PRIMARY KEY,
+        size_bytes INTEGER NOT NULL, -- the file's when it was heard
+        modified   INTEGER NOT NULL, -- the same, unix seconds
+        heard      TEXT NOT NULL     -- what's kept of it, as JSON
+    ) WITHOUT ROWID;
+    CREATE TABLE sound_pairs (
+        a     TEXT NOT NULL, -- the lower path of the two
+        b     TEXT NOT NULL,
+        worst REAL NOT NULL, -- how well the worst moment matches, 1 is the same
+        stray REAL NOT NULL, -- the most a band's level strays, in decibels
+        dip   REAL NOT NULL, -- how far the worst moment's match is under what's usual
+        PRIMARY KEY (a, b)
+    ) WITHOUT ROWID;
+",
 ];
 
 // ── Types ─────────────────────────────────

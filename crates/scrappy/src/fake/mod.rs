@@ -17,7 +17,7 @@ use crate::{download, grab, hunt, scrape, tools};
 
 pub use made_up::{
     channel, downloads, duplicates, folder_check, gallery, hunt_status, many_downloads, packs, page, playlist, profile,
-    some_tools, update_status, video,
+    some_tools, sound_duplicates, update_status, video,
 };
 
 // ── Constants ─────────────────────────────
@@ -145,6 +145,16 @@ pub const SCENES: &[Scene] = &[
     ("duplicates-dark", |s| {
         *s = dark(library(40));
         crate::duplicates::pretend(s, duplicates());
+    }),
+    ("duplicates-audio", |s| {
+        *s = library(40);
+        crate::duplicates::pretend(s, sound_duplicates());
+        crate::duplicates::pretend_playing(s);
+    }),
+    ("duplicates-audio-dark", |s| {
+        *s = dark(library(40));
+        crate::duplicates::pretend(s, sound_duplicates());
+        crate::duplicates::pretend_playing(s);
     }),
     ("settings", |s| {
         *s = settings("Library");

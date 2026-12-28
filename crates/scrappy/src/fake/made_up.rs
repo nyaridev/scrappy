@@ -2,7 +2,7 @@
 
 // ── Imports ───────────────────────────────
 use scrappy_core::app::{UpdateStatus, UpdateStep};
-use scrappy_core::dedupe::Picture;
+use scrappy_core::dedupe::{Best, Copy, Group, Picture, Sound};
 use scrappy_core::grab::{Find, FindKind, Kept, PageScan};
 use scrappy_core::hunt::{HuntSource, HuntStatus, Pack, Packs, SourceState};
 use scrappy_core::jobs::{JobPhase, JobProgress};
@@ -307,18 +307,60 @@ pub fn gallery(count: u32) -> (Vec<GalleryItem>, Vec<GalleryFolder>) {
 }
 
 /// Three groups of copies, each one's best first.
-pub fn duplicates() -> Vec<Vec<Picture>> {
-    let copy = |group: usize, i: u32| Picture {
-        path: format!("Images/lighthouses/{} {i}.jpg", TITLES[group]),
-        name: format!("{} {i}.jpg", TITLES[group]),
-        width: 2400 / (i + 1),
-        height: 1600 / (i + 1),
-        bytes: 1_840_000 / u64::from(i + 1),
-        format: "JPG".into(),
-        quality: Some(94 - (i * 9) as u8),
-        hash: 0,
+pub fn duplicates() -> Vec<Group> {
+    let copy = |group: usize, i: u32| {
+        Copy::Picture(Picture {
+            path: format!("Images/lighthouses/{} {i}.jpg", TITLES[group]),
+            name: format!("{} {i}.jpg", TITLES[group]),
+            width: 2400 / (i + 1),
+            height: 1600 / (i + 1),
+            bytes: 1_840_000 / u64::from(i + 1),
+            format: "JPG".into(),
+            quality: Some(94 - (i * 9) as u8),
+            hash: 0,
+        })
     };
-    [2, 6, 3].into_iter().enumerate().map(|(group, copies)| (0..copies).map(|i| copy(group, i)).collect()).collect()
+    let group = |(group, copies)| Group { copies: (0..copies).map(|i| copy(group, i)).collect(), best: None };
+    [2, 6, 3].into_iter().enumerate().map(group).collect()
+}
+
+/// Recordings with copies in other formats.
+pub fn sound_duplicates() -> Vec<Group> {
+    let sound = |path: &str, format: &str, kbps, length, bytes| {
+        let name = path.rsplit('/').next().unwrap_or(path).to_string();
+        Copy::Sound(Sound { path: path.into(), name, bytes, format: format.into(), kbps, length })
+    };
+    let group = |best, copies: Vec<Copy>| Group { copies, best: Some(best) };
+    vec![
+        group(
+            Best::Lossless,
+            vec![
+                sound("Audio/Lighthouse at Dawn.flac", "FLAC", None, 254.0, 31_400_000),
+                sound("Audio/Lighthouse at Dawn (Official Audio).mp3", "MP3", Some(320), 254.0, 10_200_000),
+                sound("Audio/old/lighthouse-dawn-final-2.m4a", "AAC", Some(128), 254.1, 4_100_000),
+            ],
+        ),
+        group(
+            Best::Quality,
+            vec![
+                sound(
+                    "Audio/Rain on the Harbour, one hour of rain for sleeping and studying.opus",
+                    "Opus",
+                    Some(128),
+                    3600.0,
+                    57_600_000,
+                ),
+                sound("Audio/Rain on the Harbour.mp3", "MP3", Some(128), 3600.0, 57_700_000),
+            ],
+        ),
+        group(
+            Best::Same,
+            vec![
+                sound("Audio/Interview, part 1.mp3", "MP3", Some(192), 1804.0, 43_300_000),
+                sound("Audio/Interview, part 1 (1).mp3", "MP3", Some(192), 1804.0, 43_300_000),
+            ],
+        ),
+    ]
 }
 
 /// The four tools: two missing and one old, or all there with one from the system.
