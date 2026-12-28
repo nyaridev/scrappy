@@ -117,4 +117,6 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
 }
 
 #[cfg(test)]
+mod press_tests;
+#[cfg(test)]
 mod tests;
