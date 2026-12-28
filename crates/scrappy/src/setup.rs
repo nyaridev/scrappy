@@ -17,6 +17,8 @@ use crate::tools;
 
 // ── Constants ─────────────────────────────
 const WIDTH: f32 = 560.0;
+/// The tools' own width: without one they're measured at their narrowest, far taller than they show.
+const TOOLS_WIDTH: f32 = 480.0;
 
 // ── Types ─────────────────────────────────
 /// What the user picked a folder for.
@@ -142,9 +144,10 @@ fn tools_step(s: &App, look: &Look) -> El {
     });
     let end = row().w_full().gap(px(look, "--iro-space-2")).justify_center();
     let end = end.children(get).child(leave.build(look));
-    let inside = col().w_full().gap(px(look, "--iro-space-5")).child(tools::list(s, look)).child(end);
+    let inside = col().w(TOOLS_WIDTH).gap(px(look, "--iro-space-5")).child(tools::list(s, look)).child(end);
     let head = EmptyState::new("Download tools").icon(&icons::DOWNLOAD).action(|_| vec![inside]);
-    center(look, head.build(look).w_full().max_w(WIDTH))
+    // It has room of its own around it: without the page's, the buttons show in the smallest window too.
+    center(look, head.build(look).w_full().max_w(WIDTH).my(-px(look, "--iro-space-6")))
 }
 
 // ── Public API ────────────────────────────
@@ -223,5 +226,19 @@ mod tests {
             rt.click("setup-confirm");
             assert!(rt.state.setup.busy);
         }
+    }
+
+    #[test]
+    fn the_tools_stand_in_the_middle_with_their_buttons_in_view() {
+        let cancel = |height: f32| {
+            let (_, fill) = fake::SCENES.iter().find(|(name, _)| *name == "setup-tools-running").expect("a scene");
+            let mut s = fake::app();
+            fill(&mut s);
+            let mut rt = Runtime::new(s, shell::view, (820.0, height), Env::new(false, 1.0));
+            rt.frame(0.0);
+            rt.find("cancel-tools").expect("it's drawn").1
+        };
+        assert!(cancel(560.0) < 540.0, "the smallest window: {}", cancel(560.0));
+        assert_eq!(cancel(1000.0) - cancel(800.0), 100.0, "half of what the window grows by");
     }
 }
