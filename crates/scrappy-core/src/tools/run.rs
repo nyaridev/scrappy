@@ -14,6 +14,9 @@ use super::manifest::Tool;
 /// Windows' `CREATE_NO_WINDOW`: no console window flashes up for each run.
 #[cfg(windows)]
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+/// Windows' `BELOW_NORMAL_PRIORITY_CLASS`: what the user looks at goes first. What the tool starts gets it too.
+#[cfg(windows)]
+const BELOW_NORMAL: u32 = 0x4000;
 const VERSION_TIMEOUT: Duration = Duration::from_secs(15);
 const UPDATE_TIMEOUT: Duration = Duration::from_secs(300);
 
@@ -53,8 +56,17 @@ pub fn command(program: &Path) -> Command {
     // on Windows; `media::engine` gives each its own flag for that.
     command.env("PYTHONUTF8", "1").env("PYTHONIOENCODING", "utf-8");
     #[cfg(windows)]
-    command.creation_flags(CREATE_NO_WINDOW);
+    command.creation_flags(CREATE_NO_WINDOW | BELOW_NORMAL);
     command
+}
+
+/// Lets a tool go as fast as the window: for one the user hears or sees at once.
+// shortcut: elsewhere every tool does; start the others with `nice` if they ever slow the window there.
+pub fn prompt(command: &mut Command) {
+    #[cfg(windows)]
+    command.creation_flags(CREATE_NO_WINDOW);
+    #[cfg(not(windows))]
+    let _ = command;
 }
 
 /// The version `program` reports, or `None` when it doesn't run.

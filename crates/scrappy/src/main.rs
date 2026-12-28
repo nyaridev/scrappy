@@ -72,6 +72,7 @@ fn main() {
         }
         return;
     }
+    system::first::go();
     // There's no running copy to quit.
     if quits {
         return;

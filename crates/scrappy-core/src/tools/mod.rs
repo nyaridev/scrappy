@@ -10,6 +10,6 @@ mod toolbox;
 
 pub use browser::browser;
 pub use manifest::Tool;
-pub use run::command;
+pub use run::{command, prompt};
 pub use started::{Started, output, start};
 pub use toolbox::{ToolJob, ToolSource, ToolStatus, Toolbox};

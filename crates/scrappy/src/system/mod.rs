@@ -1,7 +1,8 @@
-//! System: the parts that reach outside the window: the tray icon and its menu, starting with the system, and on Windows
-//! the window's edge and its icon on the taskbar.
+//! System: the parts that reach outside the window: the tray icon and its menu, starting with the system, going before
+//! other programs, and on Windows the window's edge and its icon on the taskbar.
 
 pub mod edge;
+pub mod first;
 pub mod start;
 pub mod taskbar_icon;
 pub mod tray;
