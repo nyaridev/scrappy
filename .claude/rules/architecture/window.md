@@ -27,7 +27,7 @@ One process: the window calls `scrappy-core` directly (ADR-0044). It doesn't dec
 - `<page>/`: `mod.rs` (its state and what clicks do), `view.rs` (how it looks), `tests.rs`. `settings/` has a file per
   card; `setup.rs` the first-run screens; `tools.rs` and `update.rs` what both Settings and those show.
 - `parts/`: what several pages are made of. Look there before drawing something new. `system/`: tray, start entry,
-  window edge, taskbar icon.
+  window edge, taskbar icon, going before other programs.
 - `fake/`: made-up data and the scenes.
 
 ## Drawing
@@ -42,7 +42,9 @@ One process: the window calls `scrappy-core` directly (ADR-0044). It doesn't dec
 - A setting is a row from `parts/rows.rs`: its name and hint, then its control at the end. What has room of its own
   around it (a row, a list) gives that back, so what's seen lines up with the cards; a button without an edge at a
   line's end goes through `parts/ends.rs` for that.
-- Nothing jumps: `motion::fold` for what appears above other things, `motion::page` for one page after another.
+- Nothing jumps: `motion::fold` for what appears above other things, `motion::page` for one page after another. What
+  takes another thing's place goes in at once and the old one fades off it: Rune draws what leaves on top.
+- A change nobody pressed for (an answer from core) moves nothing by itself: call `tx.animated()` where it lands.
 - A long list draws only its visible rows (`virtual_rows`), and a window has one such list at a time (Rune draws two
   wrongly). A second one picks its rows by hand from the scroll offset, as `gallery/folders.rs` does.
 - Read `cx.window_size()` in no view: it lays everything out at each step of a resize. `s.room` has the size.

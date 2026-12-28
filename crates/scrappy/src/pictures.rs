@@ -58,6 +58,8 @@ struct Slot {
     used: u64,
     /// A page draws it, so its arrival shows; else it was only asked for ahead.
     drawn: bool,
+    /// It had no picture and may have one by now.
+    again: bool,
 }
 
 /// What a source came to: a file to read, or its bytes.
@@ -77,12 +79,23 @@ pub struct Pictures {
     library: u32,
     /// When the first that isn't shown yet arrived.
     arrived: Option<f64>,
+    /// One of those takes the place of the same file's other picture, which shows meanwhile.
+    swaps: bool,
 }
 
 // ── Private helpers ───────────────────────
 impl Source {
     fn in_library(&self) -> bool {
-        matches!(self, Source::File(_) | Source::Blurred(_))
+        self.other().is_some()
+    }
+
+    /// The same library file's other picture: blurred when this is the clear one, or the clear one.
+    pub fn other(&self) -> Option<Source> {
+        match self {
+            Source::File(path) => Some(Source::Blurred(path.clone())),
+            Source::Blurred(path) => Some(Source::File(path.clone())),
+            _ => None,
+        }
     }
 }
 
@@ -116,18 +129,21 @@ fn decode(images: &ImageCache, found: Found) -> Option<Image> {
 fn made_up(images: &ImageCache, source: &Source) -> Picture {
     const SIZE: (u32, u32) = (160, 90);
     let mut hash = DefaultHasher::new();
-    source.hash(&mut hash);
+    let blurred = matches!(source, Source::Blurred(_));
+    // A file's two pictures are of the same thing.
+    if blurred {
+        source.other().hash(&mut hash)
+    } else {
+        Some(source).hash(&mut hash)
+    }
     let [r, g, b, ..] = hash.finish().to_le_bytes();
     // One in eight has none.
     if r % 8 == 0 {
         return Picture::None;
     }
-    if matches!(source, Source::Blurred(_)) {
-        let image = images.rgba(16, 9, [r / 2 + 60, g / 2 + 60, b / 2 + 60, 255].repeat(16 * 9));
-        let _ = image.wait();
-        return Picture::Ready(image);
-    }
-    let shade = |from: u8, x: u32, y: u32| (u32::from(from) / 2 + 40 + x / 2 + y / 3).min(255) as u8;
+    // Stripes on the clear one, so the two can be told apart.
+    let stripe = |x: u32, y: u32| if !blurred && (x + y) % 16 < 3 { 50 } else { 0 };
+    let shade = |from: u8, x: u32, y: u32| (u32::from(from) / 2 + 40 + x / 2 + y / 3 + stripe(x, y)).min(255) as u8;
     let pixels = (0..SIZE.1).flat_map(|y| (0..SIZE.0).map(move |x| (x, y)));
     let pixels: Vec<u8> = pixels.flat_map(|(x, y)| [shade(r, x, y), shade(g, y, x), shade(b, x, x), 255]).collect();
     let image = images.rgba(SIZE.0, SIZE.1, pixels);
@@ -148,6 +164,7 @@ impl Pictures {
             asked: Cell::default(),
             library: 0,
             arrived: None,
+            swaps: false,
         }
     }
 
@@ -162,13 +179,20 @@ impl Pictures {
                 let mut waiting = self.waiting.borrow_mut();
                 if let Some(at) = waiting.iter().position(|one| *one == source) {
                     waiting.remove(at);
-                    waiting.push(source);
+                    waiting.push(source.clone());
                 }
             }
-            return slot.picture.clone();
+            let picture = slot.picture.clone();
+            // It keeps its icon meanwhile: a page of songs would pulse at every change.
+            if std::mem::take(&mut slot.again) {
+                self.waiting.borrow_mut().push(source);
+                drop(slots);
+                self.load();
+            }
+            return picture;
         }
         let picture = if self.backend.is_live() { Picture::Loading } else { made_up(&self.images, &source) };
-        slots.insert(source.clone(), Slot { picture: picture.clone(), used, drawn: true });
+        slots.insert(source.clone(), Slot { picture: picture.clone(), used, drawn: true, again: false });
         if self.backend.is_live() {
             let mut waiting = self.waiting.borrow_mut();
             waiting.push(source);
@@ -179,6 +203,14 @@ impl Pictures {
             self.load();
         }
         picture
+    }
+
+    /// The picture, if it's there already.
+    pub fn there(&self, source: &Source) -> Option<Image> {
+        match &self.slots.borrow().get(source)?.picture {
+            Picture::Ready(image) => Some(image.clone()),
+            _ => None,
+        }
     }
 
     /// Loads a picture that's about to scroll into view, after those that are.
@@ -193,7 +225,7 @@ impl Pictures {
         if waiting.len() >= WAITING || !self.backend.is_live() {
             return;
         }
-        slots.insert(source.clone(), Slot { picture: Picture::Loading, used, drawn: false });
+        slots.insert(source.clone(), Slot { picture: Picture::Loading, used, drawn: false, again: false });
         waiting.insert(0, source);
         drop((waiting, slots));
         self.load();
@@ -219,7 +251,9 @@ impl Pictures {
 
     /// Asks again for the files that had no picture: the library or the tools changed.
     pub fn try_again(&mut self) {
-        self.slots.get_mut().retain(|_, slot| !matches!(slot.picture, Picture::None));
+        for slot in self.slots.get_mut().values_mut() {
+            slot.again = matches!(slot.picture, Picture::None);
+        }
     }
 
     /// Starts as many as may load at once.
@@ -242,11 +276,13 @@ impl Pictures {
         self.loading.set(self.loading.get() - 1);
         self.load();
         let old = library != self.library && source.in_library();
+        let swaps = source.other().is_some_and(|other| self.there(&other).is_some());
         let slots = self.slots.get_mut();
         let mut shows = false;
         if let Some(slot) = slots.get_mut(&source).filter(|_| !old) {
+            let had_none = matches!(slot.picture, Picture::None);
             slot.picture = image.map_or(Picture::None, Picture::Ready);
-            shows = slot.drawn;
+            shows = slot.drawn && !(had_none && matches!(slot.picture, Picture::None));
         }
         if slots.len() > KEPT {
             let mut used: Vec<u64> = slots.values().map(|slot| slot.used).collect();
@@ -255,6 +291,7 @@ impl Pictures {
             slots.retain(|_, slot| slot.used >= oldest || matches!(slot.picture, Picture::Loading));
         }
         if shows {
+            self.swaps |= swaps;
             self.arrived.get_or_insert(tx.clock());
         }
         tx.live_only();
@@ -270,6 +307,9 @@ pub fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
         return false;
     }
     s.pictures.arrived = None;
+    if std::mem::take(&mut s.pictures.swaps) {
+        tx.animated();
+    }
     true
 }
 
@@ -282,11 +322,32 @@ mod tests {
         let mut pictures = Pictures::new(Backend::default());
         for (name, drawn) in [("near", false), ("seen", true)] {
             let source = Source::File(name.into());
-            pictures.slots.get_mut().insert(source.clone(), Slot { picture: Picture::Loading, used: 0, drawn });
+            pictures
+                .slots
+                .get_mut()
+                .insert(source.clone(), Slot { picture: Picture::Loading, used: 0, drawn, again: false });
             pictures.loading.set(1);
             pictures.land(source.clone(), 0, None, &mut Tx::default());
             assert_eq!(pictures.arrived.is_some(), drawn, "{name}");
             assert!(matches!(pictures.get(source), Picture::None), "{name} is there once it's asked for");
         }
+    }
+
+    #[test]
+    fn a_file_without_a_picture_keeps_its_icon_while_its_asked_for_again() {
+        let mut pictures = Pictures::new(Backend::default());
+        let source = Source::File("song.mp3".into());
+        let slot = Slot { picture: Picture::None, used: 0, drawn: true, again: false };
+        pictures.slots.get_mut().insert(source.clone(), slot);
+        // As if others were loading, so it waits.
+        pictures.loading.set(AT_ONCE);
+        pictures.try_again();
+        for _ in 0..2 {
+            assert!(matches!(pictures.get(source.clone()), Picture::None));
+            assert_eq!(pictures.waiting.get_mut().len(), 1, "it's asked for once");
+        }
+        pictures.waiting.get_mut().clear();
+        pictures.land(source, 0, None, &mut Tx::default());
+        assert!(pictures.arrived.is_none(), "still none, so nothing is drawn");
     }
 }

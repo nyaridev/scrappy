@@ -299,14 +299,14 @@ pub fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
     settings::poll(s);
     setup::poll(s);
     downloads::poll(s, now, tx);
-    home::poll(s, now, tx);
+    let recent = home::poll(s, now, tx);
     download::poll(s, now, tx);
     grab::poll(s, now, tx);
     scrape::poll(s, now, tx);
     hunt::poll(s, now, tx);
-    gallery::poll(s, now, tx);
+    let files = gallery::poll(s, now, tx);
     let scan = duplicates::poll(s, now, tx);
     let played = viewer::poll(s, now, tx);
     let pictures = pictures::poll(s, now, tx);
-    pictures | scan | played | toasts | snapped | curtain | acted
+    recent | files | pictures | scan | played | toasts | snapped | curtain | acted
 }

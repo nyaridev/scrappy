@@ -98,10 +98,10 @@ fn menu(s: &App, path: &str, marked: bool) -> Menu {
     entries.push(MenuEntry::Separator);
     entries.push(MenuEntry::Action(MenuAction::new(DELETE).icon(&icons::TRASH).danger(true)));
     let path = path.to_string();
-    Menu::new(entries, move |s, picked, _| match picked {
+    Menu::new(entries, move |s, picked, tx| match picked {
         files::OPEN => files::open(s, &path),
         files::SHOW => files::show(s, &path),
-        nsfw::IS | nsfw::IS_NOT => nsfw::mark(s, &path, picked == nsfw::IS),
+        nsfw::IS | nsfw::IS_NOT => nsfw::mark(s, &path, picked == nsfw::IS, tx),
         _ => ask_to_delete(s, &path, false),
     })
 }
@@ -110,7 +110,8 @@ fn tile(s: &App, look: &Look, item: &GalleryItem) -> El {
     let facts = [item.duration.map(format::duration), Some(format::bytes(item.bytes)), item.site.clone()];
     let (path, own, viewed) = (item.path.clone(), item.path.clone(), item.view.is_some());
     let (facts, marked) = (format::facts(facts), item.nsfw);
-    let tile = Tile { path: &item.path, name: &item.name, kind: &item.kind, facts, nsfw: marked };
+    let leaves = s.gallery.leaving.as_ref().is_some_and(|leaving| leaving.has(&item.path));
+    let tile = Tile { path: &item.path, name: &item.name, kind: &item.kind, facts, nsfw: marked, leaves };
     let tile =
         tile.build(s, look, move |s: &mut App| if viewed { viewer::open(s, &path) } else { files::open(s, &path) });
     with_menu(tile, format!("tile-{}", item.path), move |s| Some(menu(s, &own, marked)))

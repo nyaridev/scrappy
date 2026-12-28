@@ -10,9 +10,12 @@ use std::ops::Range;
 use std::rc::Rc;
 
 use iro_ui::rune::{TextEdit, Tx};
-use scrappy_core::library::{self, GalleryFolder, GalleryItem, GalleryQuery, GallerySort, NsfwOptions};
+use scrappy_core::library::{
+    self, Gallery, GalleryFolder, GalleryItem, GalleryQuery, GallerySort, NsfwOptions, NsfwShow,
+};
 
 use crate::app::{App, View};
+use crate::parts::leaving::{self, Leaving};
 use crate::shell::page;
 use crate::wake::Wake;
 
@@ -53,6 +56,8 @@ pub struct State {
     /// The folder changed since it was read.
     stale: bool,
     read_at: f64,
+    /// Files that fade before what was read last shows.
+    pub leaving: Option<Leaving<Gallery>>,
     error: Option<String>,
     deleting: Option<Deleting>,
 }
@@ -76,6 +81,7 @@ impl Default for State {
             loading: false,
             stale: false,
             read_at: 0.0,
+            leaving: None,
             error: None,
             deleting: None,
         }
@@ -96,10 +102,22 @@ impl State {
         }
     }
 
+    /// It's being read, or is to be.
+    #[cfg(test)]
+    pub fn reads(&self) -> bool {
+        self.loading || self.stale
+    }
+
     /// Something keeps files out of the list.
     fn narrowed(&self) -> bool {
         self.kind.is_some() || self.tag.is_some() || self.folder.is_some() || !self.search.text.trim().is_empty()
     }
+}
+
+fn take(gallery: &mut State, read: Gallery) {
+    (gallery.items, gallery.kinds, gallery.folders) = (read.items.into(), read.kinds, read.folders);
+    gallery.tags = read.tags;
+    (gallery.loaded, gallery.error) = (true, None);
 }
 
 fn wanted(s: &App) -> GalleryQuery {
@@ -109,17 +127,24 @@ fn wanted(s: &App) -> GalleryQuery {
 fn load(s: &mut App) {
     let query = wanted(s);
     (s.gallery.loading, s.gallery.stale) = (true, false);
+    let hides = query.nsfw.show == NsfwShow::Hide;
     let moved = s.gallery.read.replace(query.clone()).is_some_and(|before| before != query);
     s.backend.run(
         move |services| library::gallery(&services.library()?, &services.disk, &query),
         move |s, read, tx| {
             let gallery = &mut s.gallery;
-            (gallery.loading, gallery.read_at) = (false, tx.clock());
+            (gallery.loading, gallery.read_at, gallery.leaving) = (false, tx.clock(), None);
             match read {
                 Ok(read) => {
-                    (gallery.items, gallery.kinds, gallery.folders) = (read.items.into(), read.kinds, read.folders);
-                    gallery.tags = read.tags;
-                    (gallery.loaded, gallery.error) = (true, None);
+                    if hides && !moved {
+                        let (old, new) = (gallery.items.iter(), read.items.iter());
+                        let gone = leaving::gone(old.map(|item| &*item.path), new.map(|item| &*item.path));
+                        if !gone.is_empty() {
+                            gallery.leaving = Some(Leaving::new(gone, read, tx));
+                            return;
+                        }
+                    }
+                    take(gallery, read);
                     if moved {
                         page::to_top(View::Gallery, tx);
                     }
@@ -169,8 +194,33 @@ pub fn changed(s: &mut App) {
     s.gallery.stale = true;
 }
 
-pub fn poll(s: &mut App, now: f64, tx: &mut Tx) {
-    if s.view != View::Gallery || !s.ready() || s.gallery.loading {
+/// The user said whether a file is NSFW. With `hides` it goes from the list.
+pub fn mark(s: &mut App, path: &str, nsfw: bool, hides: bool) {
+    let gallery = &mut s.gallery;
+    if let Some(at) = gallery.items.iter().position(|item| item.path == path) {
+        Rc::make_mut(&mut gallery.items)[at].nsfw = nsfw;
+    }
+    // What's being read may not know it yet.
+    gallery.stale |= hides || gallery.loading;
+    if hides {
+        gallery.read_at = f64::NEG_INFINITY;
+    }
+}
+
+/// Reads the library when it changed, while the page shows. Says whether the page changed.
+pub fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
+    let next = leaving::next(&mut s.gallery.leaving, Wake::Gallery, now, tx);
+    let changed = next.is_some();
+    if let Some(next) = next {
+        take(&mut s.gallery, next);
+    }
+    reload(s, now, tx);
+    changed
+}
+
+fn reload(s: &mut App, now: f64, tx: &mut Tx) {
+    let busy = s.gallery.loading || s.gallery.leaving.is_some();
+    if s.view != View::Gallery || !s.ready() || busy {
         return;
     }
     if s.gallery.read.as_ref() != Some(&wanted(s)) {

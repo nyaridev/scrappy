@@ -89,12 +89,11 @@ async fn web_frame(ffmpeg: &Path, url: &str, at: Option<&str>) -> Option<String>
     fs::read(&out).ok().map(|bytes| data_url("image/jpeg", &bytes))
 }
 
-/// `picture` so blurred that nothing can be made out, as a PNG of the same shape.
+/// `picture` so blurred that nothing can be made out, as a PNG of the same size: it takes the clear one's place.
 fn blur(picture: &DynamicImage) -> Option<Vec<u8>> {
     let small = picture.thumbnail(BLURRED, BLURRED);
-    let (width, height) = (small.width() * 16, small.height() * 16);
     let mut bytes = Vec::new();
-    let smooth = small.resize_exact(width, height, FilterType::CatmullRom).into_rgb8();
+    let smooth = small.resize_exact(picture.width(), picture.height(), FilterType::CatmullRom).into_rgb8();
     smooth.write_to(&mut Cursor::new(&mut bytes), ImageFormat::Png).ok()?;
     Some(bytes)
 }
@@ -199,10 +198,13 @@ mod tests {
     #[test]
     fn a_blurred_picture_keeps_its_shape_and_no_detail() {
         // Stripes one pixel wide: blurred, they're one even gray.
-        let stripes = image::RgbImage::from_fn(320, 180, |x, _| image::Rgb([if x % 2 == 0 { 0 } else { 255 }; 3]));
-        let blurred = image::load_from_memory(&blur(&stripes.into()).unwrap()).unwrap().into_rgb8();
-        assert_eq!(blurred.dimensions(), (160, 96));
-        assert!(blurred.pixels().all(|pixel| pixel.0[0].abs_diff(127) < 12));
+        for size in [(320, 180), (320, 569), (320, 133), (97, 61)] {
+            let stripes =
+                image::RgbImage::from_fn(size.0, size.1, |x, _| image::Rgb([if x % 2 == 0 { 0 } else { 255 }; 3]));
+            let blurred = image::load_from_memory(&blur(&stripes.into()).unwrap()).unwrap().into_rgb8();
+            assert_eq!(blurred.dimensions(), size);
+            assert!(blurred.pixels().all(|pixel| pixel.0[0].abs_diff(127) < 30), "{size:?}");
+        }
     }
 
     #[test]

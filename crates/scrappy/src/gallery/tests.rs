@@ -94,7 +94,7 @@ fn only_the_blurred_picture_of_an_nsfw_file_is_asked_for() {
 fn a_changed_setting_or_tag_reads_the_library_again() {
     let mut rt = page(20);
     let reads = |rt: &mut Runtime<App>| {
-        rt.update(|s, tx| poll(s, 100.0, tx));
+        rt.update(|s, tx| _ = poll(s, 100.0, tx));
         std::mem::take(&mut rt.state.gallery.loading)
     };
     assert!(!reads(&mut rt));

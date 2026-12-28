@@ -8,13 +8,14 @@ use iro_ui::style::Look;
 use iro_ui::{
     BarChart, Button, ChartPart, ChartSeries, DonutChart, EmptyState, SectionTitle, Size, Spinner, Stat, Variant, icons,
 };
-use scrappy_core::library::{self, Day, RecentDownload, Stats};
+use scrappy_core::library::{self, Day, NsfwShow, RecentDownload, Stats};
 
 use crate::app::{self, App, View};
 use crate::downloads::queue;
 use crate::format;
 use crate::motion;
 use crate::parts::ends::words_end;
+use crate::parts::leaving::{self, Leaving};
 use crate::parts::room::tiles;
 use crate::parts::{calm, card, head, kind, no_downloads, note, titled};
 use crate::shell::center;
@@ -38,6 +39,8 @@ const NARROW: f32 = 640.0;
 const CHART: f32 = 150.0;
 
 // ── Types ─────────────────────────────────
+type Read = (Stats, Vec<RecentDownload>);
+
 #[derive(Default)]
 pub struct State {
     pub stats: Option<Stats>,
@@ -46,6 +49,8 @@ pub struct State {
     stale: bool,
     loading: bool,
     read_at: f64,
+    /// Files that fade before what was read last shows.
+    leaving: Option<Leaving<Read>>,
     /// Why the last read failed.
     error: Option<String>,
     /// The bar and the part the pointer is on.
@@ -60,10 +65,23 @@ fn total(days: &[Day]) -> (u64, u64) {
     days.iter().fold((0, 0), |(files, bytes), day| (files + u64::from(day.files), bytes + day.bytes))
 }
 
-fn land(s: &mut App, read: Result<(Stats, Vec<RecentDownload>), String>, now: f64) {
-    (s.home.loading, s.home.read_at) = (false, now);
+fn take(home: &mut State, (stats, recent): Read) {
+    (home.stats, home.recent, home.error) = (Some(stats), recent, None);
+}
+
+fn land(s: &mut App, read: Result<Read, String>, tx: &mut Tx) {
+    (s.home.loading, s.home.read_at, s.home.leaving) = (false, tx.clock(), None);
     match read {
-        Ok((stats, recent)) => (s.home.stats, s.home.recent, s.home.error) = (Some(stats), recent, None),
+        Ok(read) => {
+            let (old, new) = (&s.home.recent, &read.1);
+            let gone = leaving::gone(old.iter().map(|file| &*file.path), new.iter().map(|file| &*file.path));
+            // A newer file pushes the oldest out, which isn't hiding it.
+            let newer = new.first().is_none_or(|first| old.iter().all(|file| file.path != first.path));
+            if gone.is_empty() || newer || s.settings.preferences.nsfw.show != NsfwShow::Hide {
+                return take(&mut s.home, read);
+            }
+            s.home.leaving = Some(Leaving::new(gone, read, tx));
+        }
         Err(why) => s.home.error = Some(why),
     }
 }
@@ -76,7 +94,7 @@ fn load(s: &mut App) {
             let root = services.library()?;
             Ok((library::stats(&root)?, library::recent(&root, RECENT, nsfw)?))
         },
-        |s, read, tx| land(s, read, tx.clock()),
+        land,
     );
 }
 
@@ -178,10 +196,33 @@ pub fn changed(s: &mut App) {
     s.home.stale = true;
 }
 
-/// Reads the library when it changed, while the page shows.
-pub fn poll(s: &mut App, now: f64, tx: &mut Tx) {
+/// The user said whether a file is NSFW. With `hides` it goes, and another takes its place.
+pub fn mark(s: &mut App, path: &str, nsfw: bool, hides: bool) {
+    for file in s.home.recent.iter_mut().filter(|file| file.path == path) {
+        file.nsfw = nsfw;
+    }
+    // What's being read may not know it yet.
+    s.home.stale |= hides || s.home.loading;
+    if hides {
+        s.home.read_at = f64::NEG_INFINITY;
+    }
+}
+
+/// Reads the library when it changed, while the page shows. Says whether the page changed.
+pub fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
+    let next = leaving::next(&mut s.home.leaving, Wake::Home, now, tx);
+    let changed = next.is_some();
+    if let Some(next) = next {
+        take(&mut s.home, next);
+    }
+    reload(s, now, tx);
+    changed
+}
+
+fn reload(s: &mut App, now: f64, tx: &mut Tx) {
     let first = s.home.stats.is_none() && s.home.error.is_none();
-    if s.view != View::Home || !s.ready() || s.home.loading || !(s.home.stale || first) {
+    let busy = s.home.loading || s.home.leaving.is_some();
+    if s.view != View::Home || !s.ready() || busy || !(s.home.stale || first) {
         return;
     }
     let left = s.home.read_at + RELOAD_EVERY - now;
@@ -228,7 +269,7 @@ mod tests {
         let mut tx = Tx::default();
         poll(&mut s, 10.0, &mut tx);
         assert!(s.home.loading, "the first read");
-        land(&mut s, Err("It's locked".into()), 10.0);
+        land(&mut s, Err("It's locked".into()), &mut tx);
         poll(&mut s, 20.0, &mut tx);
         assert!(!s.home.loading);
         changed(&mut s);

@@ -6,6 +6,7 @@ pub mod files;
 pub mod finds;
 pub mod folder;
 mod kinds;
+pub mod leaving;
 pub mod menu;
 pub mod nsfw;
 pub mod picked;
