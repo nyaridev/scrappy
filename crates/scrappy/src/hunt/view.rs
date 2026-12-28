@@ -16,6 +16,7 @@ use super::{
     ENGINES, KINDS, Setup, YOUR_PACKS, can_start, choose, packs, progress, running, setup, shown_packs, start,
 };
 use crate::app::{App, View};
+use crate::parts::ends::icon_end;
 use crate::parts::room::tiles;
 use crate::parts::{self, fields, note, stop_button};
 use crate::shell::Notice;
@@ -57,7 +58,8 @@ fn top(s: &App, look: &Look, layer: &mut Vec<El>) -> El {
     let edit = edit.disabled(locked || s.hunt.packs.is_none()).on_press(packs::open).build(look);
     let pack = pack.disabled(locked || options.is_empty()).build(look, layer);
     let field = |label: &str, control: El| Field::new(label).build(look, &[], |_, _| control);
-    let line = row().w_full().gap(px(look, "--iro-space-4")).items_end();
+    let edit = icon_end(look, IconSize::Md, edit);
+    let line = row().w_full().gap(px(look, "--iro-space-3")).items_end();
     let line = line.child(field("Topic", topic).grow(1.0).min_w(0.0));
     let line = line.child(field("Pack", row().gap(gap).items_center().child(pack).child(edit)));
     let error = s.hunt.error.as_ref();
@@ -121,13 +123,12 @@ fn limits(s: &App, look: &Look, setup: &Setup) -> El {
     let least = fields::number(s, "hunt-least", "Smallest (KB)", setup.min_kb, [0, MAX_KB], |s, n| {
         s.hunt.min_kb = Some(n);
     });
-    row()
-        .w_full()
-        .flex_wrap()
-        .gap(px(look, "--iro-space-4"))
-        .child(field("Pages per source", pages.disabled(locked).build(look)))
-        .child(field("Images per source", images.step(10.0).disabled(locked).build(look)))
-        .child(field("Smallest (KB)", least.step(5.0).disabled(locked).build(look)))
+    let limits = [
+        field("Pages per source", pages.disabled(locked).build(look)),
+        field("Images per source", images.step(10.0).disabled(locked).build(look)),
+        field("Smallest (KB)", least.step(5.0).disabled(locked).build(look)),
+    ];
+    fields::beside(look, limits)
 }
 
 fn actions(s: &App, look: &Look, setup: &Setup) -> El {
@@ -144,7 +145,7 @@ fn actions(s: &App, look: &Look, setup: &Setup) -> El {
     };
     let go = if hunt.is_none() { go.loading(s.hunt.starting).disabled(!can_start(s)) } else { go };
     let most = note(look, format!("Up to {}", format::count(setup.most(), "image", false)));
-    let line = row().w_full().gap(px(look, "--iro-space-4")).items_center();
+    let line = row().w_full().gap(px(look, "--iro-space-3")).items_center();
     line.child(row().grow(1.0).min_w(0.0).child(dedupe.build(look))).child(most).child(go.build(look))
 }
 

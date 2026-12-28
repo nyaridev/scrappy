@@ -1,5 +1,6 @@
 //! Parts: what several pages are made of.
 
+pub mod ends;
 pub mod fields;
 pub mod files;
 pub mod finds;
@@ -10,6 +11,7 @@ pub mod nsfw;
 pub mod picked;
 mod readout;
 pub mod room;
+pub mod rows;
 mod stop;
 mod thumb;
 pub mod tile;
@@ -33,7 +35,14 @@ use crate::theme::{px, words};
 /// A section's title at the left, what goes with it at the right.
 pub fn head(look: &impl Within, title: SectionTitle, end: Option<El>) -> El {
     let gap = px(look, "--iro-space-3");
-    row().w_full().gap(gap).items_center().justify_between().child(title.build(look)).children(end)
+    row()
+        .w_full()
+        .h(px(look, "--iro-control-sm"))
+        .gap(gap)
+        .items_center()
+        .justify_between()
+        .child(title.build(look))
+        .children(end)
 }
 
 /// The button that downloads what's picked in a list: `Download 12`.
@@ -48,9 +57,11 @@ pub fn download_button(key: &str, picked: usize, starting: bool, off: bool) -> B
 pub fn dialog_body(s: &App, inside: El) -> El {
     /// A dialog's title and buttons, and the room left around it.
     const AROUND: f32 = 210.0;
+    const RING: f32 = 3.0;
     let height = (s.room.height() - AROUND).max(120.0);
-    // Room for the focus rings of what's at its edges.
-    col().w_full().max_h(height).scroll(ScrollSpec::default()).key("dialog-body").child(inside.w_full().px(3.0).py(3.0))
+    // Room for the focus rings of what's at its edges, which still line up with the dialog's title.
+    let body = col().mx(-RING).my(-RING).max_h(height).scroll(ScrollSpec::default()).key("dialog-body");
+    col().w_full().child(body.child(inside.w_full().px(RING).py(RING)))
 }
 
 /// Quiet words beside or under something.
@@ -65,8 +76,22 @@ pub fn no_downloads(look: &Look) -> El {
     EmptyState::new("No downloads yet").icon(&icons::IMAGES).action(move |c| vec![go.build(c)]).build(look)
 }
 
+/// An empty list's words, in the middle of the page's width.
+pub fn nothing(look: &Look, empty: EmptyState) -> El {
+    row().w_full().justify_center().child(empty.build(look))
+}
+
 /// A card with `inside` under each other.
 pub fn card(look: &Look, inside: Vec<El>) -> El {
-    let gap = px(look, "--iro-space-4");
+    let gap = px(look, "--iro-space-3");
     Panel::new().build(look, |_| col().w_full().gap(gap).children(inside)).w_full()
+}
+
+/// A card with a title over it, and what goes with the title at its right. What's `inside` starts as far under the title
+/// whether that's rows, fields or a chart.
+pub fn titled(look: &Look, title: SectionTitle, end: Option<El>, inside: Vec<El>) -> El {
+    let (close, gap) = (px(look, "--iro-space-1"), px(look, "--iro-space-3"));
+    let body = (!inside.is_empty()).then(|| col().w_full().pt(gap).gap(gap).children(inside));
+    let whole = col().w_full().gap(close).child(head(look, title, end)).children(body);
+    Panel::new().build(look, |_| whole).w_full()
 }

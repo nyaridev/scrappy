@@ -14,6 +14,7 @@ use super::{Shows, State, close, place, step};
 use crate::app::App;
 use crate::format;
 use crate::motion;
+use crate::parts::ends::icon_end;
 use crate::parts::files;
 use crate::parts::note;
 use crate::theme::{color, px, title, words};
@@ -212,7 +213,7 @@ pub fn view(s: &App, look: &Rc<Look>, layer: &mut Vec<El>) -> Option<El> {
         .child(note(look, format!("{} of {}", format::number(at as u64 + 1), format::number(count as u64))))
         .child(act(look, &icons::EXTERNAL_LINK, "Open in app", "", md, open))
         .child(act(look, &icons::FOLDER_OPEN, files::SHOW, "", md, move |s: &mut App| files::show(s, &show)))
-        .child(act(look, &icons::CLOSE, "Close", "Esc", md, close));
+        .child(icon_end(look, md, act(look, &icons::CLOSE, "Close", "Esc", md, close)));
 
     // Without a file that way the arrow goes but keeps its place, so the file doesn't move.
     let side = |on: bool, arrow: El| if on { arrow } else { arrow.opacity(0.0).inert() };
@@ -222,7 +223,7 @@ pub fn view(s: &App, look: &Rc<Look>, layer: &mut Vec<El>) -> Option<El> {
     let inside = inside.child(content(s, look, viewer, name, layer)).key("inside");
     let stage = row().w_full().grow(1.0).min_h(0.0).gap(gap).items_center().on_background_press(close);
     let stage = stage.child(side(at > 0, before)).child(inside).child(side(at + 1 < count, after));
-    let page = col().w_full().grow(1.0).min_h(0.0).gap(pad * 0.75).px(pad).pb(pad).role("dialog").label(name);
+    let page = col().w_full().grow(1.0).min_h(0.0).gap(pad * 0.75).px(pad).pt(gap).pb(pad).role("dialog").label(name);
     // Rune gives Space to what has the keyboard, even when that does nothing with it.
     let keys = |s: &mut App, event: &KeyEvent, tx: &mut Tx| tx.focused() == Some(PAGE) && super::key(s, event, tx);
     let page = page.focusable(true).no_focus_ring().on_key(keys).child(bar).child(stage).key(PAGE);

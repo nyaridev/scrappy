@@ -4,11 +4,12 @@
 // ── Imports ───────────────────────────────
 use iro_ui::rune::{El, col, row};
 use iro_ui::style::Look;
-use iro_ui::{Button, DotTone, ProgressBar, ProgressTone, Pulse, Size, StatusDot, icons, tooltip};
+use iro_ui::{Button, DotTone, IconSize, ProgressBar, ProgressTone, Pulse, Size, StatusDot, icons, tooltip};
 use scrappy_core::hunt::{HuntSource, SourceState};
 
 use super::{Hunt, Stage};
 use crate::app::App;
+use crate::parts::ends::{icon_end, low};
 use crate::parts::{card, files, note};
 use crate::theme::{px, words};
 use crate::{duplicates, format};
@@ -105,17 +106,20 @@ pub(super) fn view(look: &Look, hunt: &Hunt) -> El {
     let head = row().w_full().gap(gap).items_center();
     let head = head.child(words(look, facts(hunt), "--iro-text-sm", "--iro-fg"));
     let head = head.child(row().grow(1.0).min_w(0.0).child(folder));
-    let head = head.child(files::show_button(&hunt.folder).key("show-hunt").build(look));
+    let show = files::show_button(&hunt.folder).key("show-hunt").build(look);
     let saved: u32 = hunt.status.sources.iter().map(|source| source.saved).sum();
     let find = (hunt.stage == Stage::Done && saved > 1).then(|| {
         let folder = hunt.folder.clone();
         let find = Button::new("Find duplicates").key("hunt-duplicates").size(Size::Sm).icon(&icons::DUPLICATE);
         find.on_press(move |s: &mut App| duplicates::open(s, Some(folder.clone()))).build(look)
     });
-    let head = head.children(find);
+    let head = match find {
+        Some(find) => head.child(show).child(find),
+        None => head.child(low(look, icon_end(look, IconSize::Sm, show))),
+    };
     let sources = hunt.status.sources.iter().map(|source| line(look, source));
     let sources = (!hunt.status.sources.is_empty())
-        .then(|| col().w_full().gap(px(look, "--iro-space-2")).role("list").label("Sources").children(sources));
+        .then(|| col().w_full().gap(gap).role("list").label("Sources").children(sources));
     card(look, bar.into_iter().chain([head]).chain(sources).collect())
 }
 

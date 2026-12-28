@@ -11,13 +11,14 @@ mod starts;
 // ── Imports ───────────────────────────────
 use std::rc::Rc;
 
-use iro_ui::rune::{El, Icon, col, row};
+use iro_ui::rune::{El, Icon, col};
 use iro_ui::style::Look;
-use iro_ui::{Button, SectionTitle, Size, Switch, Tab, Tabs, icons};
+use iro_ui::{Button, SectionTitle, Size, Tab, Tabs, icons};
 
 use crate::app::{App, View};
 use crate::motion;
-use crate::parts::{card, head, note, typed};
+use crate::parts::rows::{self, switch};
+use crate::parts::{note, titled, typed};
 use crate::shell::page::{COLUMN, scrolling};
 use crate::theme::px;
 use crate::tools;
@@ -49,30 +50,7 @@ impl Default for State {
 /// A card: its title with a button at the right, then what's in it.
 fn section(look: &Look, title: &str, icon: &'static Icon, action: Option<Button>, inside: Vec<El>) -> El {
     let action = action.map(|action| action.size(Size::Sm).build(look));
-    let mut parts = vec![head(look, SectionTitle::new(title).icon(icon), action)];
-    parts.extend(inside);
-    card(look, parts)
-}
-
-/// Fields beside each other, wrapping.
-fn fields(look: &Look, fields: impl IntoIterator<Item = El>) -> El {
-    row().w_full().flex_wrap().gap(px(look, "--iro-space-4")).children(fields)
-}
-
-/// A setting that's on or off.
-fn switch(look: &Look, key: &str, label: &str, on: bool, set: fn(&mut App, bool)) -> El {
-    Switch::new(on).key(key).label(label).on_toggle(move |s: &mut App| set(s, !on)).build(look)
-}
-
-/// The same with a line about it, under its name.
-fn switch_with(look: &Look, switch: El, about: &str) -> El {
-    // Past the switch itself, where its name starts.
-    let about = row().pl(px(look, "--iro-space-6") + px(look, "--iro-space-4")).child(note(look, about).wrap());
-    col().w_full().gap(px(look, "--iro-space-1")).items_start().child(switch).child(about)
-}
-
-fn switches(look: &Look, switches: impl IntoIterator<Item = El>) -> El {
-    col().w_full().gap(px(look, "--iro-space-3")).items_start().children(switches)
+    titled(look, SectionTitle::new(title).icon(icon), action, inside)
 }
 
 fn tools_tab(s: &App, look: &Look) -> El {
@@ -81,10 +59,12 @@ fn tools_tab(s: &App, look: &Look) -> El {
     let get = (tools::updatable(s) || busy)
         .then(|| Button::new(label).key("get-tools").icon(&icons::DOWNLOAD).loading(busy).on_press(tools::install));
     let on = s.settings.preferences.update_yt_dlp;
-    let update = switch(look, "update-yt-dlp", "Update yt-dlp when Scrappy starts", on, |s, on| {
+    let update = switch("update-yt-dlp", "Update yt-dlp when Scrappy starts", None, on, |s, on| {
         crate::preferences::set_preferences(s, move |all| all.update_yt_dlp = on);
     });
-    section(look, "Tools", &icons::WRENCH, get, vec![tools::list(s, look), update])
+    let mut rows = tools::rows(s);
+    rows.push(update);
+    section(look, "Tools", &icons::WRENCH, get, vec![rows::list(look, rows)])
 }
 
 // ── Public API ────────────────────────────

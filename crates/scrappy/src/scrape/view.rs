@@ -4,7 +4,7 @@
 // ── Imports ───────────────────────────────
 use std::rc::Rc;
 
-use iro_ui::rune::{El, TextEdit, col, row};
+use iro_ui::rune::{El, TextEdit, row};
 use iro_ui::style::Look;
 use iro_ui::{
     Button, EmptyState, IconButton, IconSize, ProgressBar, Segmented, SegmentedOption, Size, TextField, Variant, icons,
@@ -14,9 +14,10 @@ use scrappy_core::crawl::CrawlMode;
 use super::{Crawl, End, facts, limits, save, start, stop};
 use crate::app::{App, View};
 use crate::format;
+use crate::parts::ends::{icon_end, low};
 use crate::parts::finds::{self, Owner};
 use crate::parts::{self, fields, files, note, stop_button};
-use crate::shell::page::scrolling;
+use crate::shell::page::{WIDE, scrolling};
 use crate::theme::{px, words};
 
 // ── Constants ─────────────────────────────
@@ -66,15 +67,12 @@ fn form(s: &App, look: &Look) -> Vec<El> {
         let delay = fields::decimal(s, "scrape-delay", "Delay (s)", seconds, [0.0, MAX_DELAY], |s, seconds| {
             s.scrape.delay_ms = Some((seconds * 1000.0).round() as u32);
         });
-        parts.push(
-            row()
-                .w_full()
-                .flex_wrap()
-                .gap(px(look, "--iro-space-4"))
-                .child(field("Depth", depth.disabled(locked).build(look)))
-                .child(field("Pages", pages.step(10.0).disabled(locked).build(look)))
-                .child(field("Delay (s)", delay.step(0.1).disabled(locked).build(look))),
-        );
+        let limits = [
+            field("Depth", depth.disabled(locked).build(look)),
+            field("Pages", pages.step(10.0).disabled(locked).build(look)),
+            field("Delay (s)", delay.step(0.1).disabled(locked).build(look)),
+        ];
+        parts.push(fields::beside(look, limits));
     }
     parts
 }
@@ -92,12 +90,13 @@ fn status(look: &Look, crawl: &Crawl) -> El {
     let line = row().w_full().gap(gap).items_center();
     let line = line.child(words(look, facts(crawl), "--iro-text-sm", "--iro-fg"));
     let line = line.child(row().grow(1.0).min_w(0.0).child(saved));
-    let line = line.child(files::show_button(&path).key("show-crawl").build(look)).children(open);
+    let buttons = row().gap(px(look, "--iro-space-1")).child(files::show_button(&path).key("show-crawl").build(look));
+    let line = line.child(low(look, icon_end(look, IconSize::Sm, buttons.children(open))));
     let bar = crawl.end.is_none().then(|| {
         let label = if crawl.mode == CrawlMode::Page { "Saving" } else { "Mirroring" };
         ProgressBar::new(None).small(true).label(label).build(look).w_full()
     });
-    parts::card(look, vec![col().w_full().gap(gap).children(bar).child(line)])
+    parts::card(look, bar.into_iter().chain([line]).collect())
 }
 
 /// The mirror's images and videos.
@@ -114,7 +113,7 @@ fn media(s: &App, look: &Rc<Look>, crawling: bool, layer: &mut Vec<El>) -> Vec<E
     let mut parts = vec![finds::heading(look, "Images and videos", busy, facts, None)];
     if found == 0 {
         let none = EmptyState::new("No images or videos on these pages").icon(&icons::IMAGE);
-        parts.extend((!busy).then(|| row().w_full().justify_center().child(none.build(&**look))));
+        parts.extend((!busy).then(|| parts::nothing(look, none)));
         return parts;
     }
     let most = limits(s).max_video_mb;
@@ -139,5 +138,5 @@ pub fn view(s: &App, look: &Rc<Look>, layer: &mut Vec<El>) -> El {
             all.extend(media(s, look, crawl.end.is_none(), layer));
         }
     }
-    scrolling(s, look, View::Scrape, finds::WIDTH, all)
+    scrolling(s, look, View::Scrape, WIDE, all)
 }

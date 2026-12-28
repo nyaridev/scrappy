@@ -18,7 +18,7 @@ use crate::app::{App, View};
 use crate::format;
 use crate::parts::menu::{Menu, with_menu};
 use crate::parts::room::tiles;
-use crate::parts::{Thumb, files, finds, note, picked, stop_button};
+use crate::parts::{Thumb, files, finds, note, nothing, picked, stop_button};
 use crate::pictures::Source;
 use crate::shell::Confirm;
 use crate::shell::page::{WIDE, scrolling};
@@ -36,7 +36,7 @@ const SOUNDS: f32 = 140.0;
 
 // ── Private helpers ───────────────────────
 fn bar(s: &App, look: &Look, page: &State) -> El {
-    let gap = px(look, "--iro-space-3");
+    let gap = px(look, "--iro-space-2");
     let back = IconButton::new(&icons::ARROW_LEFT, "Back").size(IconSize::Md).key("close-duplicates").on_press(close);
     let options = STRICTNESS.map(|(_, label)| SegmentedOption::new(label, label));
     let now = STRICTNESS.iter().find(|(one, _)| *one == page.strictness).map_or("", |(_, label)| label);
@@ -102,7 +102,8 @@ fn copy(s: &App, look: &Look, page: &State, picture: &Picture, best: bool) -> El
     let size = format!("{}×{}", picture.width, picture.height);
     let facts = format::facts([Some(size), Some(quality), Some(format::bytes(picture.bytes))]);
     let name = words(look, picture.name.as_str(), "--iro-text-sm", "--iro-fg").truncate();
-    let text = col().w_full().child(tooltip(name, picture.path.as_str())).child(note(look, facts).truncate());
+    let text =
+        col().w_full().gap(space / 4.0).child(tooltip(name, picture.path.as_str())).child(note(look, facts).truncate());
     let tile = col().w_full().min_w(0.0).gap(space).child(box_).child(text);
     let (path, own) = (picture.path.clone(), picture.path.clone());
     let tile = headless::Button::new(tile.key(format!("copy-{path}"))).label(format!("Trash {}", picture.name));
@@ -180,10 +181,6 @@ fn progress(s: &App, look: &Look, page: &State) -> El {
 pub fn view(s: &App, look: &Rc<Look>, from: View, layer: &mut Vec<El>) -> Option<El> {
     let page = s.duplicates.as_ref().filter(|page| page.from == from)?;
     let mut parts = vec![bar(s, look, page)];
-    let centered = |empty: EmptyState| {
-        let space = px(&**look, "--iro-space-6");
-        row().w_full().justify_center().py(space).child(empty.build(&**look))
-    };
     let unheard = (page.unheard > 0).then(|| {
         let files = format::count(page.unheard as u64, "audio file", false);
         note(&**look, format!("{files} left out: FFmpeg is missing"))
@@ -191,11 +188,11 @@ pub fn view(s: &App, look: &Rc<Look>, from: View, layer: &mut Vec<El>) -> Option
     if page.running {
         parts.push(progress(s, look, page));
     } else if let Some(why) = &page.error {
-        parts.push(centered(EmptyState::new("The scan failed").text(why.as_str()).icon(&icons::ALERT_CIRCLE)));
+        parts.push(nothing(look, EmptyState::new("The scan failed").text(why.as_str()).icon(&icons::ALERT_CIRCLE)));
     } else if let Some(found) = &page.groups {
         if found.is_empty() {
             let title = if page.cleaned { "No duplicates left" } else { "No duplicates found" };
-            parts.push(centered(EmptyState::new(title).icon(&icons::CHECK_CIRCLE)));
+            parts.push(nothing(look, EmptyState::new(title).icon(&icons::CHECK_CIRCLE)));
             parts.extend(unheard.map(|unheard| row().w_full().justify_center().child(unheard)));
         } else {
             parts.push(summary(look, page, found.len()));

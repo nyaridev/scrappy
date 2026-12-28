@@ -8,9 +8,10 @@ use iro_ui::{SelectOption, icons};
 use scrappy_core::media::{example_name, presets};
 use scrappy_core::settings::MediaOptions;
 
-use super::{fields, section, switch, switches};
+use super::section;
 use crate::app::App;
-use crate::parts::fields::{decimal, labelled, number, select};
+use crate::parts::fields::{NUMBER, decimal, number, select};
+use crate::parts::rows::{self, setting, switch};
 use crate::parts::typed::{self, Setting};
 use crate::preferences::{set_limits, set_preferences};
 
@@ -21,7 +22,7 @@ pub const LANGUAGES: &str = "subtitle-languages";
 const BEST: &str = "Best";
 const QUALITIES: [u32; 6] = [2160, 1440, 1080, 720, 480, 360];
 const PLACES: &str = "{title} {id} {channel} {upload_date} {site} {user}";
-const WIDE: f32 = 220.0;
+const LIST: f32 = 200.0;
 
 // ── Private helpers ───────────────────────
 fn set(s: &mut App, change: impl FnOnce(&mut MediaOptions) + Clone + Send + 'static) {
@@ -37,8 +38,8 @@ fn running(s: &App, look: &Look) -> El {
     let limit = decimal(s, "speed-limit", speed, limits.speed_limit, [0.0, 10_000.0], |s, limit| {
         set_limits(s, |limits| limits.speed_limit = limit);
     });
-    let once = labelled(look, WIDE, "Downloads at once", None, once.build(look));
-    let limit = labelled(look, WIDE, speed, Some("0 for no limit."), limit.step(0.5).build(look));
+    let once = setting("Downloads at once", None, |c| once.build(c).w(NUMBER));
+    let limit = setting(speed, Some("0 for no limit."), |c| limit.step(0.5).build(c).w(NUMBER));
     let proxy = Setting {
         key: PROXY,
         label: "Proxy",
@@ -46,9 +47,8 @@ fn running(s: &App, look: &Look) -> El {
         placeholder: "socks5://127.0.0.1:9050",
         keep: |all, text| all.proxy = text.trim().into(),
     };
-    let mut parts = vec![fields(look, [once, limit])];
-    parts.extend(proxy.build(s, look));
-    section(look, "Downloads", &icons::DOWNLOAD, None, parts)
+    let rows = [once, limit].into_iter().chain(proxy.build(s)).collect();
+    section(look, "Downloads", &icons::DOWNLOAD, None, vec![rows::list(look, rows)])
 }
 
 fn saving(s: &App, look: &Look, layer: &mut Vec<El>) -> El {
@@ -62,7 +62,8 @@ fn saving(s: &App, look: &Look, layer: &mut Vec<El>) -> El {
         let id = Some(id.to_string());
         set(s, |media| media.preset = id)
     });
-    let preset = labelled(look, WIDE, "Start with preset", None, preset.label("Preset").build(look, layer));
+    let preset = preset.label("Preset").width(LIST).build(look, layer);
+    let preset = setting("Start with preset", None, |_| preset);
 
     let names = QUALITIES.map(|height| format!("{height}p"));
     let mut options = vec![SelectOption::new(BEST, BEST)];
@@ -73,7 +74,8 @@ fn saving(s: &App, look: &Look, layer: &mut Vec<El>) -> El {
         set(s, move |media| media.max_height = most);
     });
     let hint = Some("Or the next lower one a video has.");
-    let quality = labelled(look, WIDE, "Start with quality", hint, quality.label("Quality").build(look, layer));
+    let quality = quality.label("Quality").width(LIST).build(look, layer);
+    let quality = setting("Start with quality", hint, |_| quality);
 
     let example = example_name(typed::text(s, NAME).unwrap_or(&media.name_template));
     let name = Setting {
@@ -84,20 +86,20 @@ fn saving(s: &App, look: &Look, layer: &mut Vec<El>) -> El {
         keep: |all, text| all.media.name_template = text.into(),
     };
     let options = [
-        switch(look, "subtitles", "Subtitles", media.subtitles, |s, on| set(s, move |media| media.subtitles = on)),
-        switch(look, "embed-metadata", "Embed metadata", media.embed_metadata, |s, on| {
+        switch("subtitles", "Subtitles", None, media.subtitles, |s, on| set(s, move |media| media.subtitles = on)),
+        switch("embed-metadata", "Embed metadata", None, media.embed_metadata, |s, on| {
             set(s, move |media| media.embed_metadata = on);
         }),
-        switch(look, "embed-thumbnail", "Embed thumbnail", media.embed_thumbnail, |s, on| {
+        switch("embed-thumbnail", "Embed thumbnail", None, media.embed_thumbnail, |s, on| {
             set(s, move |media| media.embed_thumbnail = on);
         }),
-        switch(look, "embed-chapters", "Embed chapters", media.embed_chapters, |s, on| {
+        switch("embed-chapters", "Embed chapters", None, media.embed_chapters, |s, on| {
             set(s, move |media| media.embed_chapters = on);
         }),
     ];
-    let mut parts = vec![fields(look, [preset, quality])];
-    parts.extend(name.build(s, look));
-    parts.push(switches(look, options));
+    let mut rows = vec![preset, quality];
+    rows.extend(name.build(s));
+    rows.extend(options);
     if media.subtitles {
         let languages = Setting {
             key: LANGUAGES,
@@ -106,12 +108,12 @@ fn saving(s: &App, look: &Look, layer: &mut Vec<El>) -> El {
             placeholder: "en",
             keep: |all, text| all.media.subtitle_languages = text.into(),
         };
-        parts.extend(languages.build(s, look));
-        parts.push(switch(look, "auto-subtitles", "Auto-generated too", media.auto_subtitles, |s, on| {
+        rows.extend(languages.build(s));
+        rows.push(switch("auto-subtitles", "Auto-generated too", None, media.auto_subtitles, |s, on| {
             set(s, move |media| media.auto_subtitles = on);
         }));
     }
-    section(look, "Saving", &icons::SAVE, None, parts)
+    section(look, "Saving", &icons::SAVE, None, vec![rows::list(look, rows)])
 }
 
 // ── Public API ────────────────────────────

@@ -5,8 +5,9 @@
 // ── Imports ───────────────────────────────
 use iro_ui::rune::{El, IntoPressHandler, col, el, row};
 use iro_ui::style::Look;
-use iro_ui::{Badge, headless, icons, tooltip};
+use iro_ui::{Badge, IconSize, headless, icons, tooltip};
 
+use super::ends::icon_end;
 use super::{Thumb, files, finds, kind, note, nsfw};
 use crate::app::App;
 use crate::theme::{color, px, words};
@@ -48,7 +49,8 @@ impl Tile<'_> {
         let text = col().grow(1.0).min_w(0.0).gap(space(1) / 2.0);
         let text = text.child(tooltip(name, self.path)).child(note(look, self.facts).truncate());
         let foot = row().w_full().gap(space(2)).items_center().child(text);
-        let foot = foot.child(files::show_button(self.path).key(format!("show-{}", self.path)).build(look));
+        let show = files::show_button(self.path).key(format!("show-{}", self.path)).build(look);
+        let foot = foot.child(icon_end(look, IconSize::Sm, show));
         col().w_full().min_w(0.0).gap(space(2)).role("listitem").child(press).child(foot)
     }
 }

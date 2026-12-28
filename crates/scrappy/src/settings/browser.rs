@@ -4,7 +4,7 @@
 // ── Imports ───────────────────────────────
 use std::path::{Path, PathBuf};
 
-use iro_ui::rune::{El, Tx, col, row};
+use iro_ui::rune::{El, Tx, col};
 use iro_ui::style::Look;
 use iro_ui::{Button, MenuAction, MenuEntry, Property, PropertyList, Size, Variant, icons};
 use scrappy_core::bridge::{self, HostStatus};
@@ -13,9 +13,11 @@ use scrappy_core::vault::RememberedSite;
 use super::section;
 use crate::app::App;
 use crate::backend::Services;
+use crate::parts::ends::words_end;
 use crate::parts::menu::{Menu, with_menu};
 use crate::parts::note;
-use crate::theme::{px, words};
+use crate::parts::rows::{around, setting};
+use crate::theme::px;
 use crate::{config, format};
 
 // ── Constants ─────────────────────────────
@@ -93,17 +95,15 @@ fn get_files(s: &mut App) {
     );
 }
 
-fn site(s: &App, look: &Look, site: &RememberedSite) -> El {
-    let gap = px(look, "--iro-space-3");
+fn site(s: &App, look: &Look, first: bool, site: &RememberedSite) -> El {
     let count = if site.cookies == 1 { "1 cookie".into() } else { format!("{} cookies", site.cookies) };
     let when = format::when(site.saved_at, format::now(), s.clock_24.get());
-    let name = words(look, site.site.as_str(), "--iro-text-sm", "--iro-fg").truncate();
     let (press, menu) = (site.site.clone(), site.site.clone());
     let button = Button::new(FORGET).key(format!("forget-{press}")).size(Size::Sm).variant(Variant::Ghost);
-    let button = button.on_press(move |s: &mut App| forget(s, press.clone())).build(look);
-    let line = row().w_full().gap(gap).items_center().role("listitem");
-    let line = line.child(row().grow(1.0).min_w(0.0).child(name)).child(note(look, format!("{count} · {when}")));
-    with_menu(line.child(button), format!("site-{menu}"), move |_| {
+    let button = button.on_press(move |s: &mut App| forget(s, press.clone()));
+    let line = setting(&site.site, Some(&format!("{count} · {when}")), |c| words_end(c, button.build(c)));
+    let line = if first { line } else { line.follows(false) };
+    with_menu(line.build(look).role("listitem"), format!("site-{menu}"), move |_| {
         let site = menu.clone();
         let entry = MenuEntry::Action(MenuAction::new(FORGET).icon(&icons::TRASH).danger(true));
         Some(Menu::new(vec![entry], move |s, _, _| forget(s, site.clone())))
@@ -139,7 +139,8 @@ fn extension(s: &App, look: &Look) -> El {
                this folder.";
     let parts = vec![
         note(look, about).wrap(),
-        PropertyList::new("extension", &facts).build(look),
+        // Without its first and last row's own room.
+        PropertyList::new("extension", &facts).build(look).my(-px(look, "--iro-space-1")),
         col().w_full().items_start().child(files.on_press(get_files).build(look)),
         note(look, how).wrap(),
     ];
@@ -168,8 +169,8 @@ pub fn view(s: &App, look: &Look) -> [El; 2] {
         None => None,
         Some([]) => Some(note(look, "None")),
         Some(sites) => {
-            let list = col().w_full().gap(px(look, "--iro-space-1")).role("list").label("Signed-in sites");
-            Some(list.children(sites.iter().map(|one| site(s, look, one))))
+            let rows = sites.iter().enumerate().map(|(at, one)| site(s, look, at == 0, one));
+            Some(around(look, rows).role("list").label("Signed-in sites"))
         }
     };
     [section(look, "Signed-in sites", &icons::KEY, None, inside.into_iter().collect()), extension(s, look)]

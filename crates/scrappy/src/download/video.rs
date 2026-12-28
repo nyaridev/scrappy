@@ -32,7 +32,7 @@ pub fn card(s: &App, look: &Look, entry: &ListEntry) -> El {
     let picture = picture.child(thumb).children(picked::over(look, picked)).children(length);
     let title = words(look, entry.title.as_str(), "--iro-text-sm", if picked { "--iro-fg" } else { "--iro-fg-3" });
     let views = entry.views.map(|views| words(look, format::views(views), "--iro-text-xs", "--iro-fg-3").truncate());
-    let text = col().w_full().child(title.wrap().max_lines(2)).children(views);
+    let text = col().w_full().gap(space(1) / 2.0).child(title.wrap().max_lines(2)).children(views);
     let url = entry.url.clone();
     let card = col().w_full().min_w(0.0).gap(space(2)).child(picture).child(text);
     let press = headless::Button::new(card.key(format!("video-{url}")));

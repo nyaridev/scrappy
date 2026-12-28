@@ -3,13 +3,13 @@
 // ── Imports ───────────────────────────────
 use std::collections::HashMap;
 
-use iro_ui::rune::{El, TextEdit, Tx, col, row};
-use iro_ui::style::Look;
-use iro_ui::{Field, TextField};
+use iro_ui::rune::{TextEdit, Tx, el};
+use iro_ui::{Field, ListItem, TextField};
 use scrappy_core::settings::Preferences;
 
 use crate::app::App;
 use crate::preferences;
+use crate::theme::px;
 
 // ── Types ─────────────────────────────────
 /// The half-typed text of each, by its key.
@@ -73,8 +73,8 @@ pub fn text<'a>(s: &'a App, key: &str) -> Option<&'a str> {
 }
 
 impl Setting {
-    /// Its field; nothing before the first `follow`.
-    pub fn build(self, s: &App, look: &Look) -> Option<El> {
+    /// Its row, the field under its name; nothing before the first `follow`.
+    pub fn build(self, s: &App) -> Option<ListItem<'_>> {
         let Setting { key, label, hint, placeholder, keep } = self;
         let typed = s.typed.0.get(key)?;
         let input = TextField::new(key, &typed.edit)
@@ -90,7 +90,11 @@ impl Setting {
         if let Some(error) = &typed.error {
             field = field.error(error.as_str());
         }
-        let field = field.build(look, &["iro-text-field"], |within, _| input.build(within).w_full());
-        Some(row().w_full().child(col().w_full().child(field)))
+        Some(ListItem::new(label).description_more(move |c| {
+            let mut field = field.build(c, &["iro-text-field"], |within, _| input.build(within).w_full());
+            // The row has the name already.
+            field.children.remove(0);
+            el().w_full().pt(px(c, "--iro-space-1")).child(field.w_full())
+        }))
     }
 }

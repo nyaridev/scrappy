@@ -12,7 +12,7 @@ use super::{can_scan, facts, host, min_kb, remove_duplicates, scan, start};
 use crate::app::{App, View};
 use crate::parts::finds::{self, KINDS, Owner};
 use crate::parts::{self, fields, stop_button};
-use crate::shell::page::scrolling;
+use crate::shell::page::{WIDE, scrolling};
 use crate::theme::px;
 
 // ── Constants ─────────────────────────────
@@ -40,14 +40,13 @@ fn link(s: &App, look: &Look) -> El {
 /// How far the scan goes, the smallest file shown, and saving as it finds. What a running scan can't change is locked.
 fn options(s: &App, look: &Look) -> Vec<El> {
     let locked = s.grab.scanning;
-    let gap = px(look, "--iro-space-4");
     let field = |label, control| fields::labelled(look, fields::NUMBER, label, None, control);
     let depth = fields::number(s, "grab-depth", "Depth", s.grab.depth, [1, MAX_DEPTH], |s, n| s.grab.depth = n);
     let least =
         fields::number(s, "grab-least", "Smallest (KB)", min_kb(s), [0, MAX_KB], |s, n| s.grab.min_kb = Some(n));
-    let limits = row().w_full().flex_wrap().gap(gap).items_end();
-    let limits = limits.child(field("Depth", depth.disabled(locked).build(look)));
-    let limits = limits.child(field("Smallest (KB)", least.step(5.0).build(look)));
+    let limits =
+        [field("Depth", depth.disabled(locked).build(look)), field("Smallest (KB)", least.step(5.0).build(look))];
+    let limits = fields::beside(look, limits).items_end();
     let save = Switch::new(s.grab.save).key("grab-save").label("Download as found");
     let save = if locked { save } else { save.on_toggle(|s: &mut App| s.grab.save = !s.grab.save) };
     let dedupe = s.grab.save.then(|| {
@@ -57,7 +56,7 @@ fn options(s: &App, look: &Look) -> Vec<El> {
             .build(look)
     });
     // In the middle of the fields' height, beside them.
-    let switches = row().h(px(look, "--iro-control-md")).pl(gap / 2.0).gap(px(look, "--iro-space-5")).items_center();
+    let switches = row().h(px(look, "--iro-control-md")).gap(px(look, "--iro-space-4")).items_center();
     let mut parts = vec![limits.child(switches.child(save.build(look)).children(dedupe))];
     if s.grab.save {
         // Streams go through yt-dlp, so they're picked.
@@ -74,9 +73,9 @@ fn options(s: &App, look: &Look) -> Vec<El> {
             }
         });
         let files = fields::number(s, "grab-files", "Files", s.grab.files, [1, MAX_FILES], |s, n| s.grab.files = n);
-        let line = row().w_full().flex_wrap().gap(gap).items_start();
-        let line = line.child(fields::labelled(look, 360.0, "Keep", None, kinds));
-        parts.push(line.child(field("Files", files.step(10.0).disabled(locked).build(look))));
+        let kinds = fields::labelled(look, 360.0, "Keep", None, kinds);
+        let files = field("Files", files.step(10.0).disabled(locked).build(look));
+        parts.push(fields::beside(look, [kinds, files]));
     }
     parts
 }
@@ -94,9 +93,7 @@ fn found(s: &App, look: &Rc<Look>, layer: &mut Vec<El>) -> Vec<El> {
             } else {
                 "Nothing to download on this page".into()
             };
-            parts.push(
-                row().w_full().justify_center().child(EmptyState::new(title).icon(&icons::TARGET).build(&**look)),
-            );
+            parts.push(parts::nothing(look, EmptyState::new(title).icon(&icons::TARGET)));
         }
         _ => {
             let on = remove_duplicates(s);
@@ -116,5 +113,5 @@ pub fn view(s: &App, look: &Rc<Look>, layer: &mut Vec<El>) -> El {
     inside.extend(options(s, look));
     let mut all = vec![parts::card(look, inside)];
     all.extend(found(s, look, layer));
-    scrolling(s, look, View::Grab, finds::WIDTH, all)
+    scrolling(s, look, View::Grab, WIDE, all)
 }

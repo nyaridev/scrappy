@@ -120,7 +120,7 @@ fn moved(s: &mut App, result: &JobResult, before: String) {
 fn dialog(s: &App, look: &Look, change: Change, layer: &mut Vec<El>) {
     let own = &s.preferences.library;
     let moving = change == Change::Move;
-    let gap = px(look, "--iro-space-4");
+    let [small, gap] = ["--iro-space-2", "--iro-space-3"].map(|space| px(look, space));
     let mut parts = vec![folder::field(s, look, own.job.is_some(), moving, confirm)];
     if !moving {
         parts.extend(folder::warning(s, look));
@@ -131,7 +131,7 @@ fn dialog(s: &App, look: &Look, change: Change, layer: &mut Vec<El>) {
         let bar = ProgressBar::new(share).label("Copying the library").build(look).w_full();
         let said = at.map(|(done, total)| format!("{} of {}", format::bytes(done), format::bytes(total)));
         let said = note(look, said.unwrap_or_else(|| "Starting".into()));
-        parts.push(col().w_full().gap(gap / 2.0).child(bar).child(said));
+        parts.push(col().w_full().gap(small).child(bar).child(said));
     }
     if let Some(why) = &own.error {
         let what = if moving { "Couldn't move the library" } else { "Couldn't use this folder" };
@@ -154,7 +154,7 @@ fn dialog(s: &App, look: &Look, change: Change, layer: &mut Vec<El>) {
     };
     let footer = move |c: &std::rc::Rc<iro_ui::Computed>| {
         let buttons = footer.into_iter().map(|button| button.build(c));
-        row().w_full().justify_end().gap(gap / 2.0).children(buttons)
+        row().w_full().justify_end().gap(small).children(buttons)
     };
     dialog.body(|_| body).footer(footer).on_close(close).build(look, layer);
 }
@@ -168,7 +168,8 @@ pub fn view(s: &App, look: &Look, layer: &mut Vec<El>) -> El {
     let own = &s.preferences.library;
     let root = root(s);
     let folder = [Property::new("Folder", root.as_str()).mono().copy(root.as_str())];
-    let mut parts = vec![PropertyList::new("library", &folder).build(look)];
+    // Without its row's own room.
+    let mut parts = vec![PropertyList::new("library", &folder).build(look).my(-px(look, "--iro-space-1"))];
     let button = |label: &str, key: &str| Button::new(label).key(key).size(Size::Sm);
     let other = button("Use another folder", "switch-library").icon(&icons::FOLDER_OPEN);
     let other = other.on_press(|s: &mut App| open(s, Change::Switch));

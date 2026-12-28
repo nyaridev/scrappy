@@ -24,6 +24,6 @@ pub fn view(s: &App, look: &Look, owner: Owner, find: &Find) -> El {
     let box_ = box_.children(status::view(s, look, owner, find)).children(picked::over(look, picked));
     let size = find.size.map_or("Size unknown".into(), format::bytes);
     let name = tooltip(words(look, find.name.as_str(), "--iro-text-sm", "--iro-fg").truncate(), find.url.as_str());
-    let text = col().w_full().child(name).child(note(look, size).truncate());
+    let text = col().w_full().gap(space / 4.0).child(name).child(note(look, size).truncate());
     row::pressable(owner, find, picked, col().w_full().min_w(0.0).gap(space).child(box_).child(text))
 }

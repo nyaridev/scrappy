@@ -142,7 +142,7 @@ fn tools_step(s: &App, look: &Look) -> El {
     });
     let end = row().w_full().gap(px(look, "--iro-space-2")).justify_center();
     let end = end.children(get).child(leave.build(look));
-    let inside = col().w_full().gap(px(look, "--iro-space-6")).child(tools::list(s, look)).child(end);
+    let inside = col().w_full().gap(px(look, "--iro-space-5")).child(tools::list(s, look)).child(end);
     let head = EmptyState::new("Download tools").icon(&icons::DOWNLOAD).action(|_| vec![inside]);
     center(look, head.build(look).w_full().max_w(WIDTH))
 }

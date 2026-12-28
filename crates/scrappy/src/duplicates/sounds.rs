@@ -10,6 +10,7 @@ use scrappy_core::dedupe::{Best, Sound};
 use super::{State, listen, toggle, view};
 use crate::app::App;
 use crate::format;
+use crate::parts::ends::icon_end;
 use crate::parts::{finds, note, picked};
 use crate::theme::{color, px, words};
 
@@ -58,7 +59,11 @@ fn player(look: &Look, page: &State, sound: &Sound) -> El {
     let play = IconButton::new(icon, format!("{does} {}", sound.name)).size(IconSize::Sm).key(format!("play-{path}"));
     let play = play.loading(own.is_some_and(listen::Listening::is_loading));
     let play = play.on_press(move |s: &mut App| listen::toggle(s, &path)).build(look);
-    row().shrink().gap(px(look, "--iro-space-3")).items_center().children(along).children(failed).child(play)
+    row().shrink().gap(px(look, "--iro-space-3")).items_center().children(along).children(failed).child(icon_end(
+        look,
+        IconSize::Sm,
+        play,
+    ))
 }
 
 fn copy(look: &Look, page: &State, sound: &Sound, best: Option<Option<Best>>) -> El {
@@ -70,7 +75,12 @@ fn copy(look: &Look, page: &State, sound: &Sound, best: Option<Option<Best>>) ->
         el().shrink().child(finds::solid(look, badge))
     });
     let name = row().w_full().min_w(0.0).gap(small).items_center().child(tooltip(name, sound.path.as_str()));
-    let text = col().grow(1.0).min_w(0.0).child(name.children(badge)).child(note(look, facts(sound)).truncate());
+    let text = col()
+        .grow(1.0)
+        .min_w(0.0)
+        .gap(small / 4.0)
+        .child(name.children(badge))
+        .child(note(look, facts(sound)).truncate());
     let circle = el().shrink().child(picked::circle(look, on, "--iro-fg-3"));
     let pick = row().w_full().gap(px(look, "--iro-space-3")).items_center().py(small).child(circle).child(text);
     let pick = pick.radius(px(look, "--iro-radius-md")).focus_ring(2.0, 2.0, color(look, "--iro-focus"));
@@ -86,5 +96,6 @@ fn copy(look: &Look, page: &State, sound: &Sound, best: Option<Option<Best>>) ->
 /// The copies under each other, the best first.
 pub fn group(look: &Look, page: &State, sounds: &[&Sound], best: Option<Best>) -> El {
     let copies = sounds.iter().enumerate().map(|(at, sound)| copy(look, page, sound, (at == 0).then_some(best)));
-    col().w_full().children(copies)
+    // Their own room over the first and under the last is part of the gaps around the group.
+    col().w_full().my(-px(look, "--iro-space-2")).children(copies)
 }

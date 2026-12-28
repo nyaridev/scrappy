@@ -35,5 +35,5 @@ pub fn view(s: &App, look: &Look, probe: &Probe, more: bool, items: bool) -> El 
         let names = probe.items.iter().map(|item| words(look, item.as_str(), "--iro-text-sm", "--iro-fg-2").truncate());
         text = text.child(col().w_full().children(names).label("First entries"));
     }
-    row().w_full().gap(px(look, "--iro-space-4")).items_center().child(picture).child(text)
+    row().w_full().gap(px(look, "--iro-space-3")).items_center().child(picture).child(text)
 }

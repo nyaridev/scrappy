@@ -17,6 +17,8 @@ use crate::theme::{color, px, words};
 // ── Constants ─────────────────────────────
 /// About how tall a row is.
 pub const HEIGHT: f32 = 66.0;
+/// A row's own room beside and over what's in it.
+pub const ROOM: (f32, f32) = (8.0, 4.0);
 const PICTURE: f32 = 96.0;
 const KIND: f32 = 88.0;
 
@@ -45,8 +47,7 @@ pub fn view(s: &App, look: &Look, owner: Owner, find: &Find) -> El {
     let box_ = picture(s, look, find, 16.0).w(PICTURE).children(status::view(s, look, owner, find));
     let badge = row().w(KIND).child(Badge::new(kind.label).tone(kind.tone).icon(kind.icon).build(look));
     let name = tooltip(words(look, find.name.as_str(), "--iro-text-sm", "--iro-fg").truncate(), find.url.as_str());
-    let line =
-        row().w_full().gap(space(3)).px(space(2)).py(space(1)).items_center().radius(px(look, "--iro-radius-md"));
+    let line = row().w_full().gap(space(3)).px(ROOM.0).py(ROOM.1).items_center().radius(px(look, "--iro-radius-md"));
     let line = line.hover(color(look, "--clean-picked"));
     let line = line.child(picked::circle(look, picked, "--iro-fg-3")).child(box_).child(badge);
     let line = line.child(row().grow(1.0).min_w(0.0).child(name));

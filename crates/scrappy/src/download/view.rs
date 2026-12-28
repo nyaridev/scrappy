@@ -12,6 +12,7 @@ use super::{ALL, BEST, card, check, enter, lists, max_height, picker, preset, qu
 use crate::app::{self, App, View};
 use crate::downloads::queue;
 use crate::format;
+use crate::parts::ends::words_end;
 use crate::parts::{self, fields, head, note, stop_button};
 use crate::shell::page::{COLUMN, scrolling};
 use crate::theme::px;
@@ -81,7 +82,7 @@ fn options(s: &App, look: &Look, probe: &Probe, layer: &mut Vec<El>) -> El {
             pick.label("Quality").width(OPTION).build(look, layer)
         }));
     }
-    row().w_full().flex_wrap().gap(px(look, "--iro-space-4")).items_start().children(parts)
+    fields::beside(look, parts)
 }
 
 /// Stop while it lists and "Just this video" at the left, the size and Download at the right.
@@ -112,7 +113,7 @@ fn actions(s: &App, look: &Look, probe: &Probe) -> El {
     let size = size.map(|size| note(look, format!("About {}", format::bytes(size))));
     let go = Button::new(label).key("download").variant(Variant::Primary).icon(&icons::DOWNLOAD).loading(d.starting);
     let go = go.disabled(preset(s).is_none() || count.is_some_and(|(count, _)| count == 0));
-    let line = row().w_full().gap(px(look, "--iro-space-4")).items_center().child(left).children(size);
+    let line = row().w_full().gap(px(look, "--iro-space-3")).items_center().child(left).children(size);
     line.child(go.on_press(start).build(look))
 }
 
@@ -125,8 +126,8 @@ fn latest(s: &App, look: &Look) -> Option<El> {
     let all = Button::new("All downloads").key("all-downloads").size(Size::Sm).variant(Variant::Ghost);
     let all = all.on_press(|s: &mut App| app::show(s, View::Downloads)).build(look);
     let rows = latest.into_iter().map(|entry| queue::line(s, look, entry, 2));
-    let list = col().w_full().role("list").label("Downloads").children(rows);
-    let head = head(look, SectionTitle::new("Recent").icon(&icons::HISTORY), Some(all));
+    let list = queue::list(look, "Downloads", rows);
+    let head = head(look, SectionTitle::new("Recent").icon(&icons::HISTORY), Some(words_end(look, all)));
     Some(col().w_full().gap(px(look, "--iro-space-1")).child(head).child(list))
 }
 

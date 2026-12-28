@@ -91,6 +91,11 @@ pub fn labelled(within: &impl Within, width: f32, label: &str, hint: Option<&str
     row().w(width).child(field.build(within, &["iro-select"], |_, _| control.w_full()).w_full())
 }
 
+/// Fields beside each other, wrapping, as far apart as a card's lines.
+pub fn beside(within: &impl Within, fields: impl IntoIterator<Item = El>) -> El {
+    row().w_full().flex_wrap().gap(px(within, "--iro-space-3")).items_start().children(fields)
+}
+
 /// `field`, a built text field, with `act` on Enter.
 pub fn on_enter(field: El, act: impl Fn(&mut App) + 'static) -> El {
     // The input inside keeps its keys to itself, so they're heard on the way in.

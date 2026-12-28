@@ -6,14 +6,19 @@ use std::collections::HashMap;
 
 use iro_ui::rune::{El, Icon, Tx, col, icon, row};
 use iro_ui::style::Look;
-use iro_ui::{Badge, ProgressBar, icons, tooltip};
+use iro_ui::{Badge, ListItem, ProgressBar, icons, tooltip};
 use scrappy_core::jobs::{JobId, JobPhase, JobProgress, JobResult};
 use scrappy_core::tools::{Tool, ToolSource, ToolStatus};
 
 use crate::app::App;
-use crate::parts::{note, nsfw};
-use crate::theme::{color, px, words};
+use crate::parts::rows::{hint, setting};
+use crate::parts::{note, nsfw, rows};
+use crate::theme::{color, px};
 use crate::{format, reports};
+
+// ── Constants ─────────────────────────────
+/// How wide what's said of a tool gets before it wraps.
+const SAID: f32 = 260.0;
 
 // ── Types ─────────────────────────────────
 #[derive(Default)]
@@ -81,26 +86,28 @@ fn detail(
     }
 }
 
-fn line(s: &App, look: &Look, status: &ToolStatus) -> El {
-    let gap = px(look, "--iro-space-2");
+fn line<'a>(s: &'a App, status: &'a ToolStatus) -> ListItem<'a> {
     let progress = status.job.and_then(|id| s.reports.of(id));
-    let (said, mark) = detail(status, progress, s.tools.errors.get(&status.tool));
-    let system = (status.source == ToolSource::System).then(|| Badge::new("System").build(look));
-    let title = row().gap(gap).items_center().child(words(look, name(status.tool), "--iro-text-sm", "--iro-fg"));
-    let mark = mark.map(|(glyph, tone)| icon(glyph, 15.0).color(color(look, tone)));
-    let said = row().min_w(0.0).gap(gap * 0.75).items_center().children(mark).child(note(look, said).wrap());
-    let said = match &status.version {
-        Some(version) => tooltip(said, version.as_str()),
-        None => said,
-    };
-    let top = row().w_full().gap(gap * 2.0).items_center().justify_between();
-    let top = top.child(title.children(system)).child(said);
-    let bar = status.job.map(|_| {
-        let share = progress.and_then(|at| Some((at.done as f64 / at.total.filter(|total| *total > 0)? as f64) as f32));
-        ProgressBar::new(share).small(true).label(format!("{} download", name(status.tool))).build(look).w_full()
+    let row = setting(name(status.tool), None, move |c| {
+        let (said, mark) = detail(status, progress, s.tools.errors.get(&status.tool));
+        let mark = mark.map(|(glyph, tone)| icon(glyph, 15.0).color(color(c, tone)));
+        let said = note(c, said).wrap().max_w(SAID);
+        let said = row().gap(px(c, "--iro-space-2")).items_center().children(mark).child(said);
+        match &status.version {
+            Some(version) => tooltip(said, version.as_str()),
+            None => said,
+        }
     });
-    let about = words(look, about(status.tool), "--iro-text-sm", "--iro-fg-3").wrap();
-    col().w_full().gap(gap / 2.0).role("listitem").child(top).child(about).children(bar)
+    let row = row.description_more(move |c| {
+        let bar = status.job.map(|_| {
+            let share =
+                progress.and_then(|at| Some((at.done as f64 / at.total.filter(|total| *total > 0)? as f64) as f32));
+            let bar = ProgressBar::new(share).small(true).label(format!("{} download", name(status.tool)));
+            bar.build(c).w_full()
+        });
+        col().w_full().gap(px(c, "--iro-space-2")).child(hint(c, about(status.tool))).children(bar)
+    });
+    if status.source == ToolSource::System { row.title_end(|c| Badge::new("System").build(c)) } else { row }
 }
 
 fn any(s: &App, wanted: impl Fn(&ToolStatus) -> bool) -> bool {
@@ -192,10 +199,14 @@ pub fn failed(s: &App) -> bool {
     !s.tools.errors.is_empty()
 }
 
-/// The tools, one a row.
+/// The tools, a row each.
+pub fn rows(s: &App) -> Vec<ListItem<'_>> {
+    s.tools.rows.iter().flatten().map(|status| line(s, status)).collect()
+}
+
+/// Their list on its own.
 pub fn list(s: &App, look: &Look) -> El {
-    let rows = s.tools.rows.iter().flatten().map(|status| line(s, look, status));
-    col().w_full().gap(px(look, "--iro-space-4")).role("list").label("Tools").children(rows)
+    rows::list(look, rows(s)).role("list").label("Tools")
 }
 
 /// Made-up tools, for scenes and tests.

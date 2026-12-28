@@ -14,8 +14,9 @@ use crate::app::{self, App, View};
 use crate::downloads::queue;
 use crate::format;
 use crate::motion;
+use crate::parts::ends::words_end;
 use crate::parts::room::tiles;
-use crate::parts::{calm, card, head, kind, no_downloads, note};
+use crate::parts::{calm, card, head, kind, no_downloads, note, titled};
 use crate::shell::center;
 use crate::shell::page::{WIDE, scrolling};
 use crate::theme::px;
@@ -107,9 +108,9 @@ fn active(s: &App, look: &Look) -> Option<El> {
     let all = Button::new(more).key("home-downloads").size(Size::Sm).variant(Variant::Ghost);
     let all = all.on_press(|s: &mut App| app::show(s, View::Downloads)).build(look);
     let rows = s.downloads.active().take(ACTIVE).map(|entry| queue::line(s, look, entry, 1));
-    let list = col().w_full().role("list").label("Downloading now").children(rows);
+    let list = queue::list(look, "Downloading now", rows);
     let title = SectionTitle::new("Downloading now").icon(&icons::TRAY_IN);
-    Some(card(look, vec![head(look, title, Some(all)), list]))
+    Some(titled(look, title, Some(words_end(look, all)), vec![list]))
 }
 
 fn month(s: &App, look: &Look, stats: &Stats) -> El {
@@ -124,7 +125,7 @@ fn month(s: &App, look: &Look, stats: &Stats) -> El {
     );
     let chart = chart.height(CHART).active(s.home.day).on_active(|s: &mut App, day| s.home.day = day);
     let title = SectionTitle::new("Last 30 days").icon(&icons::CALENDAR);
-    card(look, vec![head(look, title, Some(note(look, facts))), calm(look, chart.build(look), s.home.day.is_some())])
+    titled(look, title, Some(note(look, facts)), vec![calm(look, chart.build(look), s.home.day.is_some())])
 }
 
 fn recent(s: &App, look: &Look) -> El {
@@ -139,8 +140,8 @@ fn recent(s: &App, look: &Look) -> El {
     let title = SectionTitle::new("Recent").icon(&icons::CLOCK);
     col()
         .w_full()
-        .gap(px(look, "--iro-space-3"))
-        .child(head(look, title, Some(all)))
+        .gap(px(look, "--iro-space-1"))
+        .child(head(look, title, Some(words_end(look, all))))
         .child(tiles(columns, (gap, gap), cells).role("list").label("Recent downloads"))
 }
 
@@ -155,7 +156,7 @@ fn types(s: &App, look: &Look, stats: &Stats) -> El {
         .on_active(|s: &mut App, part| s.home.part = part);
     // At once: the words in its middle would slide to their new width.
     let chart = chart.build(look).instant_changes();
-    card(look, vec![SectionTitle::new("Types").icon(&icons::LAYERS).build(look), chart])
+    titled(look, SectionTitle::new("Types").icon(&icons::LAYERS), None, vec![chart])
 }
 
 fn sites(s: &App, look: &Look, stats: &Stats) -> El {
@@ -167,13 +168,8 @@ fn sites(s: &App, look: &Look, stats: &Stats) -> El {
         vec![ChartSeries::new("Downloads", top.iter().map(|site| f64::from(site.files)))],
     );
     let chart = chart.horizontal(true).active(s.home.site).on_active(|s: &mut App, site| s.home.site = site);
-    card(
-        look,
-        vec![
-            SectionTitle::new("Sites").icon(&icons::GLOBE).build(look),
-            calm(look, chart.build(look), s.home.site.is_some()),
-        ],
-    )
+    let chart = calm(look, chart.build(look), s.home.site.is_some());
+    titled(look, SectionTitle::new("Sites").icon(&icons::GLOBE), None, vec![chart])
 }
 
 // ── Public API ────────────────────────────

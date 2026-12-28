@@ -13,6 +13,7 @@ use scrappy_core::library::{GalleryItem, GallerySort};
 
 use super::{ask_to_delete, delete, folders};
 use crate::app::{App, View};
+use crate::parts::ends::icon_end;
 use crate::parts::menu::{Menu, with_menu};
 use crate::parts::room::tiles;
 use crate::parts::tile::Tile;
@@ -43,7 +44,7 @@ const DELETE: &str = "Delete";
 
 // ── Private helpers ───────────────────────
 fn toolbar(s: &App, look: &Look, layer: &mut Vec<El>) -> El {
-    let gap = px(look, "--iro-space-3");
+    let gap = px(look, "--iro-space-2");
     let search = TextField::new("gallery-search", &s.gallery.search)
         .label("Search")
         .placeholder("Search")
@@ -79,7 +80,7 @@ fn toolbar(s: &App, look: &Look, layer: &mut Vec<El>) -> El {
     });
     let sort = sort.label("Sort").width(120.0).build(look, layer);
     let find = IconButton::new(&icons::DUPLICATE, "Find duplicates").size(IconSize::Md).key("find-duplicates");
-    let find = find.on_press(|s: &mut App| duplicates::open(s, None)).build(look);
+    let find = icon_end(look, IconSize::Md, find.on_press(|s: &mut App| duplicates::open(s, None)).build(look));
     let search = row().grow(1.0).min_w(0.0).child(search.build(look).w_full());
     let line = || row().w_full().gap(gap).items_center();
     if tags.is_some() && s.room.width() - folders::WIDTH < ONE_LINE {
@@ -158,10 +159,12 @@ pub fn view(s: &App, look: &Rc<Look>, layer: &mut Vec<El>) -> El {
     } else {
         page::scroller(s, View::Gallery).child(grid(s, look, gap).pr(gap).pt(2.0))
     };
-    let count =
-        (!gallery.items.is_empty()).then(|| note(&**look, format::count(gallery.items.len() as u64, "file", false)));
-    let head = col().w_full().gap(gap / 2.0).pr(gap).child(toolbar(s, look, layer)).children(count);
-    let main = col().grow(1.0).min_w(0.0).h_full().gap(gap / 2.0).child(head).child(main);
+    let count = (!gallery.items.is_empty()).then(|| {
+        let count = note(&**look, format::count(gallery.items.len() as u64, "file", false));
+        row().w_full().h(px(&**look, "--iro-space-6")).items_center().child(count)
+    });
+    let head = col().w_full().gap(gap / 4.0).pr(gap).child(toolbar(s, look, layer)).children(count);
+    let main = col().grow(1.0).min_w(0.0).h_full().gap(gap / 4.0).child(head).child(main);
     if let Some(deleting) = &gallery.deleting {
         let name = deleting.path.rsplit('/').next().unwrap_or(&deleting.path);
         let (title, description) = if deleting.folder {
@@ -180,5 +183,6 @@ pub fn view(s: &App, look: &Rc<Look>, layer: &mut Vec<El>) -> El {
         };
         question.build(look, layer, |s: &mut App| s.gallery.deleting = None, delete);
     }
-    row().w_full().grow(1.0).min_h(0.0).gap(gap).pl(gap).items_stretch().child(folders::view(s, look)).child(main)
+    let page = row().w_full().grow(1.0).min_h(0.0).gap(gap).pl(gap).pt(px(&**look, "--iro-space-2")).items_stretch();
+    page.child(folders::view(s, look)).child(main)
 }

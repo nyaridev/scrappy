@@ -13,6 +13,7 @@ use scrappy_core::hunt::{self, Pack, Packs};
 
 use super::view::options;
 use crate::app::App;
+use crate::parts::ends::icon_end;
 use crate::parts::{dialog_body, fields, note};
 use crate::preferences;
 use crate::shell::{Confirm, Notice};
@@ -164,13 +165,13 @@ fn sites(look: &impl Within, editor: &State) -> El {
         });
         let line =
             row().w_full().gap(gap * 2.0).items_center().justify_between().role("listitem").key(format!("line-{site}"));
-        line.child(on.build(look)).child(remove.build(look))
+        line.child(on.build(look)).child(icon_end(look, IconSize::Sm, remove.build(look)))
     };
     col().w_full().gap(gap).role("list").label("Sites").children(editor.sites.iter().map(line))
 }
 
 fn body(s: &App, look: &impl Within, editor: &State, layer: &mut Vec<El>) -> El {
-    let (gap, close) = (px(look, "--iro-space-4"), px(look, "--iro-space-2"));
+    let (gap, close) = (px(look, "--iro-space-3"), px(look, "--iro-space-2"));
     let packs = s.hunt.packs.as_ref().map_or(&[][..], |packs| &packs.packs);
     let mut options = options(packs.iter());
     for (option, pack) in options.iter_mut().zip(packs) {
@@ -188,7 +189,7 @@ fn body(s: &App, look: &impl Within, editor: &State, layer: &mut Vec<El>) -> El 
     let field = |label: &str, hint: Option<&str>, control: El| {
         let hint = hint.map(|hint| note(look, hint));
         let field = Field::new(label).build(look, &[], |_, _| control).w_full();
-        col().w_full().gap(close).child(field).children(hint)
+        col().w_full().gap(px(look, "--iro-field-gap")).child(field).children(hint)
     };
     let name = TextField::new("pack-name", &editor.name).label("Name").disabled(editor.built_in());
     let name = name.on_edit(|s: &mut App| match &mut s.hunt.editor {
@@ -254,7 +255,7 @@ pub fn view(s: &App, look: &Look, layer: &mut Vec<El>) {
         .body(|c| {
             dialog_body(
                 s,
-                col().w_full().gap(px(c, "--iro-space-4")).children(error).child(body(s, c, editor, &mut over)),
+                col().w_full().gap(px(c, "--iro-space-3")).children(error).child(body(s, c, editor, &mut over)),
             )
         })
         .footer(|c| {

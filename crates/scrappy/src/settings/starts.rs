@@ -2,19 +2,21 @@
 //! Grab and Hunt remove copies on their own (ADR-0028, ADR-0034).
 
 // ── Imports ───────────────────────────────
-use iro_ui::rune::{El, Tx};
+use iro_ui::rune::{El, Tx, col};
 use iro_ui::style::Look;
-use iro_ui::{Button, Checkbox, Field, Segmented, SegmentedOption, icons};
+use iro_ui::{Button, Checkbox, Field, Segmented, SegmentedOption, SegmentedSize, icons};
 use scrappy_core::dedupe::Strictness;
 use scrappy_core::hunt;
 use scrappy_core::settings::StartValues;
 
-use super::{fields, section, switch, switches};
+use super::section;
 use crate::app::App;
 use crate::hunt::ENGINES;
-use crate::parts::fields::{NUMBER, decimal, flip, labelled, number};
+use crate::parts::fields::{NUMBER, beside, decimal, flip, labelled, number};
 use crate::parts::note;
+use crate::parts::rows::{self, setting, switch};
 use crate::preferences::set_preferences;
+use crate::theme::px;
 
 // ── Constants ─────────────────────────────
 const STRICTNESS: [(Strictness, &str); 3] =
@@ -59,11 +61,12 @@ pub fn view(s: &App, look: &Look) -> Vec<El> {
     let kb = [0, 100_000];
     let smallest = "Smallest (KB)";
 
-    let least = count(s, look, ("start-grab-kb", smallest), grab.min_kb, kb, 5.0, |all, kb| all.grab.min_kb = kb);
-    let remove = switch(look, "start-grab-copies", "Remove duplicates", grab.remove_duplicates, |s, on| {
+    let least = number(s, "start-grab-kb", smallest, grab.min_kb, kb, |s, kb| set(s, move |all| all.grab.min_kb = kb));
+    let least = setting(smallest, None, |c| least.step(5.0).build(c).w(NUMBER));
+    let remove = switch("start-grab-copies", "Remove duplicates", None, grab.remove_duplicates, |s, on| {
         set(s, move |starts| starts.grab.remove_duplicates = on);
     });
-    let grab = section(look, "Grab", &icons::TARGET, None, vec![fields(look, [least]), remove]);
+    let grab = section(look, "Grab", &icons::TARGET, None, vec![rows::list(look, vec![least, remove])]);
 
     let delay = f64::from(scrape.delay_ms) / 1000.0;
     let delay = decimal(s, "start-scrape-delay", "Delay (s)", delay, [0.0, 60.0], |s, seconds| {
@@ -87,7 +90,7 @@ pub fn view(s: &App, look: &Look) -> Vec<El> {
             },
         ),
     ];
-    let scrape = section(look, "Scrape", &icons::GLOBE, None, vec![fields(look, numbers)]);
+    let scrape = section(look, "Scrape", &icons::GLOBE, None, vec![beside(look, numbers)]);
 
     let numbers = [
         count(s, look, ("start-hunt-pages", "Pages per source"), hunt.pages, [1, 50], 1.0, |all, to| {
@@ -103,22 +106,25 @@ pub fn view(s: &App, look: &Look) -> Vec<El> {
         let flip = move |s: &mut App| set(s, move |starts| flip(&mut starts.hunt.engines, engine));
         Checkbox::new(on).key(format!("start-{name}")).label(name).on_toggle(flip).build(look)
     });
-    let engines = Field::new("Image search engines").build(look, &[], |_, _| switches(look, engines));
+    // As far under their label as a field's words are.
+    let engines = |c: &std::rc::Rc<iro_ui::Computed>| {
+        col().w_full().pt(px(c, "--iro-field-gap")).gap(px(c, "--iro-space-3")).items_start().children(engines)
+    };
+    let engines = Field::new("Image search engines").build(look, &[], |c, _| engines(c));
     let packs = Button::new("Open packs folder").key("open-packs").icon(&icons::FOLDER_OPEN).on_press(open_packs);
     let about = note(look, "A pack file in the packs folder with a built-in pack's name replaces it.").wrap();
-    let hunt = section(look, "Hunt", &icons::SEARCH, Some(packs), vec![fields(look, numbers), engines, about]);
+    let hunt = section(look, "Hunt", &icons::SEARCH, Some(packs), vec![beside(look, numbers), engines, about]);
 
     let options = STRICTNESS.map(|(_, name)| SegmentedOption::new(name, name));
     let now = STRICTNESS.iter().find(|(one, _)| *one == all.duplicates).map_or("", |(_, name)| name);
-    let alike = Segmented::new("start-alike", &options, now).label("Matches").full(true);
+    let alike = Segmented::new("start-alike", &options, now).size(SegmentedSize::Sm).label("Matches");
     let alike = alike.on_pick(|s: &mut App, picked: &str| {
         if let Some((one, _)) = STRICTNESS.iter().find(|(_, name)| *name == picked) {
             set_preferences(s, move |all| all.duplicates = *one);
         }
     });
-    let alike = alike.build(look).w_full();
-    let matches = Field::new("Matches").hint("How alike pictures must be when Grab and Hunt remove copies.");
-    let matches = matches.build(look, &[], |_, _| alike);
+    let about = "How alike pictures must be when Grab and Hunt remove copies.";
+    let matches = rows::list(look, vec![setting("Matches", Some(about), |c| alike.build(c))]);
     let copies = section(look, "Removing duplicates", &icons::DUPLICATE, None, vec![matches]);
     vec![grab, scrape, hunt, copies]
 }

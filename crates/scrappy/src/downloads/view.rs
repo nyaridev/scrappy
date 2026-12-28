@@ -12,6 +12,7 @@ use scrappy_core::media::{DownloadSource, DownloadState};
 
 use super::{clear, queue};
 use crate::app::{App, View};
+use crate::parts::ends::words_end;
 use crate::shell::center;
 use crate::shell::page::{COLUMN, scrolling};
 use crate::theme::px;
@@ -39,8 +40,8 @@ pub fn view(s: &App, look: &Rc<Look>) -> El {
         s.downloads.from = SOURCES.iter().find(|(_, name)| *name == picked).map(|(source, _)| *source);
     });
     let clear = Button::new("Clear all").key("clear-downloads").size(Size::Sm).variant(Variant::Ghost);
-    let clear = finished.then(|| clear.on_press(clear_shown).build(&**look));
-    let bar = row().w_full().flex_wrap().gap(px(&**look, "--iro-space-3")).items_center().justify_between();
+    let clear = finished.then(|| words_end(&**look, clear.on_press(clear_shown).build(&**look)));
+    let bar = row().w_full().flex_wrap().gap(px(&**look, "--iro-space-2")).items_center().justify_between();
     // As tall without its button.
     let bar = bar.min_h(px(&**look, "--iro-control-sm")).child(filter.build(&**look)).children(clear);
 
@@ -54,7 +55,8 @@ pub fn view(s: &App, look: &Rc<Look>) -> El {
     let ids: Rc<[JobId]> = shown.iter().map(|entry| entry.id).collect();
     let (keys, own) = (ids.clone(), look.clone());
     let list = col().w_full().role("list").label("Downloads").growth(GrowthSpec::default()).key("downloads");
-    let list = list.virtual_rows(
+    // The first row's own room is part of the gap over it.
+    let list = list.mt(-px(&**look, "--iro-space-2")).virtual_rows(
         ids.len(),
         queue::ROW,
         move |_: &App, i| keys[i].to_string().into(),

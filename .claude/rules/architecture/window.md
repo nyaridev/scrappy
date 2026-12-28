@@ -35,6 +35,13 @@ One process: the window calls `scrappy-core` directly (ADR-0044). It doesn't dec
 - Build from iro-ui's components. A control it lacks is drawn here from its nodes and tokens, with a `shortcut:`
   comment naming what iro-ui would need.
 - Colors and sizes come from `--iro-*` tokens through `theme.rs`, never raw values.
+- Spacing is the same on every page, and the same as Broshot's: `space-2` under the header, `space-4` from the window's
+  sides, between a page's parts and between tiles, `space-2` between a toolbar's controls, `space-3` between a card's
+  lines. `page::scrolling`, `parts::card`, `parts::titled` and `fields::beside` have it, so use those. A page is `WIDE`,
+  `COLUMN` or the whole window.
+- A setting is a row from `parts/rows.rs`: its name and hint, then its control at the end. What has room of its own
+  around it (a row, a list) gives that back, so what's seen lines up with the cards; a button without an edge at a
+  line's end goes through `parts/ends.rs` for that.
 - Nothing jumps: `motion::fold` for what appears above other things, `motion::page` for one page after another.
 - A long list draws only its visible rows (`virtual_rows`), and a window has one such list at a time (Rune draws two
   wrongly). A second one picks its rows by hand from the scroll offset, as `gallery/folders.rs` does.

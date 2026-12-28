@@ -2,14 +2,19 @@
 //! (ADR-0036), and whether closing the window keeps it in the tray (ADR-0038).
 
 // ── Imports ───────────────────────────────
+use std::rc::Rc;
+
 use iro_ui::rune::{El, col, row};
 use iro_ui::style::Look;
-use iro_ui::{Button, Field, ProgressBar, Property, PropertyList, Segmented, SegmentedOption, Size, Variant, icons};
+use iro_ui::{
+    Button, Computed, ListItem, ProgressBar, Segmented, SegmentedOption, SegmentedSize, Size, Variant, icons,
+};
 use scrappy_core::app::UpdateStep;
 use scrappy_core::settings::Theme;
 
-use super::{section, switch, switch_with, switches};
+use super::section;
 use crate::app::App;
+use crate::parts::rows::{self, setting, switch};
 use crate::preferences::{set_look, set_preferences};
 use crate::theme::{px, words};
 use crate::update;
@@ -29,65 +34,78 @@ fn appearance(s: &App, look: &Look) -> El {
     let own = &s.settings.look;
     let options = THEMES.map(|(_, name)| SegmentedOption::new(name, name));
     let now = THEMES.iter().find(|(theme, _)| *theme == own.theme).map_or("", |(_, name)| name);
-    let theme =
-        Segmented::new("theme", &options, now).label("Theme").full(true).on_pick(|s: &mut App, picked: &str| {
-            if let Some((theme, _)) = THEMES.iter().find(|(_, name)| *name == picked) {
-                set_look(s, |look| look.theme = *theme);
-            }
-        });
-    let theme = theme.build(look).w_full();
-    let theme = Field::new("Theme").build(look, &[], |_, _| theme);
-    let liquid = switch(look, "liquid", "Liquid background", own.liquid, |s, on| set_look(s, |look| look.liquid = on));
-    let native = switch(look, "native-frame", "Use the system title bar", own.native_frame, |s, on| {
-        set_look(s, |look| look.native_frame = on);
+    let theme = Segmented::new("theme", &options, now).size(SegmentedSize::Sm).label("Theme");
+    let theme = theme.on_pick(|s: &mut App, picked: &str| {
+        if let Some((theme, _)) = THEMES.iter().find(|(_, name)| *name == picked) {
+            set_look(s, |look| look.theme = *theme);
+        }
     });
-    let native = switch_with(look, native, "Applies after a restart.");
-    section(look, "Look", &icons::PALETTE, None, vec![theme, switches(look, [liquid, native])])
+    let rows = vec![
+        setting("Theme", None, |c| theme.build(c)),
+        switch("liquid", "Liquid background", None, own.liquid, |s, on| set_look(s, |look| look.liquid = on)),
+        switch(
+            "native-frame",
+            "Use the system title bar",
+            Some("Applies after a restart."),
+            own.native_frame,
+            |s, on| {
+                set_look(s, |look| look.native_frame = on);
+            },
+        ),
+    ];
+    section(look, "Look", &icons::PALETTE, None, vec![rows::list(look, rows)])
 }
 
-fn updates(s: &App, look: &Look) -> El {
+/// The version, with where updates stand under it and what to do about them beside it.
+fn version(s: &App) -> ListItem<'_> {
     let status = &s.update.status;
-    let gap = px(look, "--iro-space-2");
-    let (said, wrong) = update::standing(s);
-    let said = words(look, said, "--iro-text-sm", if wrong { "--iro-danger" } else { "--iro-fg-2" }).wrap();
-    let bar = (status.step == Some(UpdateStep::Downloading)).then(|| {
-        ProgressBar::new(status.progress.map(|done| done as f32)).label("Downloading the update").build(look).w_full()
-    });
     let mut buttons = Vec::new();
     if status.can_update {
         let check = Button::new("Check now").key("check-updates").size(Size::Sm).icon(&icons::REFRESH);
         let check = check.loading(status.step == Some(UpdateStep::Checking)).disabled(status.step.is_some());
-        buttons.push(check.on_press(update::check).build(look));
+        buttons.push(check.on_press(update::check));
         if status.latest.is_some() {
             let busy = matches!(status.step, Some(UpdateStep::Downloading | UpdateStep::Installing));
             let go = Button::new("Update and restart").key("install-update").size(Size::Sm).variant(Variant::Primary);
             let go = go.icon(&icons::ARROW_UP_CIRCLE).loading(busy).disabled(status.step.is_some());
-            buttons.push(go.on_press(update::install).build(look));
+            buttons.push(go.on_press(update::install));
         }
     }
-    let buttons = (!buttons.is_empty()).then(|| row().gap(gap).children(buttons));
-    col().w_full().gap(gap).items_start().child(said.selectable(wrong)).children(bar).children(buttons)
+    let actions = |c: &Rc<Computed>| {
+        row().gap(px(c, "--iro-space-2")).children(buttons.into_iter().map(|button| button.build(c)))
+    };
+    let standing = |c: &Rc<Computed>| {
+        let (said, wrong) = update::standing(s);
+        let said = words(c, said, "--iro-text-xs", if wrong { "--iro-danger" } else { "--iro-fg-3" }).wrap();
+        let bar = (status.step == Some(UpdateStep::Downloading)).then(|| {
+            let bar = ProgressBar::new(status.progress.map(|done| done as f32)).label("Downloading the update");
+            bar.build(c).w(px(c, "--iro-space-6") * 10.0)
+        });
+        col().gap(px(c, "--iro-space-2")).child(said.selectable(wrong)).children(bar)
+    };
+    setting(&format!("Scrappy {}", status.current), None, actions).description_more(standing)
 }
 
 // ── Public API ────────────────────────────
 pub fn view(s: &App, look: &Look) -> [El; 2] {
     let all = &s.settings.preferences;
-    let facts = [Property::new("Version", s.update.status.current.as_str()).mono(), Property::new("System", SYSTEM)];
-    let check = switch(look, "check-for-updates", "Check for updates", all.check_updates, |s, on| {
-        set_preferences(s, move |all| all.check_updates = on);
-    });
-    let start = switch(look, "start-with-system", START, all.start_with_system, |s, on| {
-        set_preferences(s, move |all| all.start_with_system = on);
-    });
-    let tray = switch(look, "close-to-tray", TRAY, all.close_to_tray, |s, on| {
-        set_preferences(s, move |all| all.close_to_tray = on);
-    });
     let place = if all.close_to_tray { "Opens in the tray." } else { "Opens minimized." };
-    let options = [
-        switch_with(look, check, "At start and every 6 hours."),
-        switch_with(look, start, place),
-        switch_with(look, tray, "Quit from the tray icon's menu."),
+    let rows = vec![
+        version(s),
+        setting("System", None, |c| words(c, SYSTEM, "--iro-text-sm", "--iro-fg-2")),
+        switch(
+            "check-for-updates",
+            "Check for updates",
+            Some("At start and every 6 hours."),
+            all.check_updates,
+            |s, on| set_preferences(s, move |all| all.check_updates = on),
+        ),
+        switch("start-with-system", START, Some(place), all.start_with_system, |s, on| {
+            set_preferences(s, move |all| all.start_with_system = on);
+        }),
+        switch("close-to-tray", TRAY, Some("Quit from the tray icon's menu."), all.close_to_tray, |s, on| {
+            set_preferences(s, move |all| all.close_to_tray = on);
+        }),
     ];
-    let parts = vec![PropertyList::new("about", &facts).build(look), updates(s, look), switches(look, options)];
-    [appearance(s, look), section(look, "About", &icons::INFO, None, parts)]
+    [appearance(s, look), section(look, "About", &icons::INFO, None, vec![rows::list(look, rows)])]
 }

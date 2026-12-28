@@ -15,6 +15,7 @@ use iro_ui::{
 use super::filters::{Filter, LENGTHS, Length, SHOWS, SORTS, Sort};
 use super::{List, video};
 use crate::app::App;
+use crate::parts::ends::words_end;
 use crate::parts::room::tiles;
 use crate::parts::{fields, note};
 use crate::theme::px;
@@ -27,6 +28,10 @@ const TALL_CARD: f32 = 110.0;
 const WORDS: f32 = 64.0;
 /// The room the dialog leaves free above and below it, with its title and footer.
 const AROUND: f32 = 330.0;
+/// What's beside the cards: the dialog's own room, and the window's beside it.
+const BESIDE: f32 = 80.0;
+/// The room around the cards for their focus rings.
+const RING: f32 = 4.0;
 
 // ── Types ─────────────────────────────────
 pub struct State {
@@ -71,7 +76,7 @@ fn pick_shown(s: &mut App, pick: bool) {
 
 /// The list switch and the search, then the sort and filters with Select all and none.
 fn bars(s: &App, look: &Look, picker: &State, lists: &[List], list: &List, shown: &[usize], layer: &mut Vec<El>) -> El {
-    let gap = px(look, "--iro-space-3");
+    let gap = px(look, "--iro-space-2");
     let options: Vec<_> = lists.iter().map(|list| SegmentedOption::new(list.url, list.title)).collect();
     let switch = (lists.len() > 1).then(|| {
         let switch = Segmented::new("picker-list", &options, list.url).size(SegmentedSize::Sm).label("List");
@@ -143,21 +148,22 @@ fn bars(s: &App, look: &Look, picker: &State, lists: &[List], list: &List, shown
     };
     let count = picker.filter.narrows(&picker.search.text).then(|| note(look, format!("{} shown", shown.len())));
     let act = row().gap(px(look, "--iro-space-1")).items_center().children(count);
-    let act = act.child(all("Select all", true, on == shown.len())).child(all("Select none", false, on == 0));
-    let filters =
-        row().gap(px(look, "--iro-space-2")).items_center().child(sort).children(length).child(show.build(look));
+    let none = words_end(look, all("Select none", false, on == 0));
+    let act = act.child(all("Select all", true, on == shown.len())).child(none);
+    let filters = row().gap(gap).items_center().child(sort).children(length).child(show.build(look));
     let second = row().w_full().flex_wrap().gap(gap).items_center().justify_between().child(filters).child(act);
-    col().w_full().gap(gap).child(first).child(second)
+    col().w_full().gap(px(look, "--iro-space-3")).child(first).child(second)
 }
 
 /// The videos, a row of cards at a time.
 fn grid(s: &App, look: &Rc<Look>, list: &List, shown: Vec<usize>) -> El {
-    let gap = px(&**look, "--iro-space-3");
+    let gap = px(&**look, "--iro-space-4");
     let tall = list.entries.first().is_some_and(|entry| entry.tall);
     let card = if tall { TALL_CARD } else { CARD };
-    let columns = s.room.columns(gap * 8.0, WIDTH - gap * 4.0, card, gap);
-    let width = (WIDTH - gap * 4.0) / columns as f32;
-    let height = if tall { width * 16.0 / 9.0 } else { width * 9.0 / 16.0 } + WORDS;
+    let widest = WIDTH - px(&**look, "--iro-space-5") * 2.0;
+    let columns = s.room.columns(BESIDE, widest, card, gap);
+    let width = (widest - gap * (columns - 1) as f32) / columns as f32;
+    let height = if tall { width * 16.0 / 9.0 } else { width * 9.0 / 16.0 } + WORDS + gap;
     let rows: Rc<[Vec<usize>]> = shown.chunks(columns).map(<[usize]>::to_vec).collect();
     let (look, url, count) = (look.clone(), list.url.to_string(), rows.len());
     col().w_full().key("picker-grid").growth(GrowthSpec::default()).virtual_rows(
@@ -190,11 +196,17 @@ pub fn view(s: &App, look: &Rc<Look>, height: f32, layer: &mut Vec<El>) {
     let grid = if shown.is_empty() {
         row().w_full().h_full().center().child(note(&**look, "Nothing matches"))
     } else {
-        let scroll = col().w_full().h_full().px(4.0).scroll(ScrollSpec::default()).key(format!("picker-{}", list.url));
+        let scroll = col()
+            .h_full()
+            .mx(-RING)
+            .px(RING)
+            .pt(RING)
+            .scroll(ScrollSpec::default())
+            .key(format!("picker-{}", list.url));
         scroll.child(grid(s, look, list, shown))
     };
     // As tall whatever the filters leave, so it doesn't jump.
-    let grid = el().w_full().h((height - AROUND).max(160.0)).child(grid);
+    let grid = col().w_full().h((height - AROUND).max(160.0)).mt(-RING).child(grid);
     let gap = px(&**look, "--iro-space-3");
     Dialog::new("picker", true)
         .title(list.title)

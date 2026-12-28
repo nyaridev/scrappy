@@ -9,6 +9,7 @@ use scrappy_core::jobs::{JobId, JobPhase, JobProgress};
 use scrappy_core::media::{DownloadEntry, DownloadSource, DownloadState};
 
 use crate::app::App;
+use crate::parts::ends::icon_end;
 use crate::parts::menu::{Menu, with_menu};
 use crate::parts::{Thumb, files, note};
 use crate::pictures::Source;
@@ -172,8 +173,13 @@ pub fn line(s: &App, look: &Look, entry: &DownloadEntry, buttons: u8) -> El {
     let line = row().w_full().gap(space(3)).items_center().py(space(2)).role("listitem");
     let room = (px(look, "--iro-control-sm") + space(1)) * f32::from(buttons) - space(1);
     let ends = row().min_w(room).justify_end().gap(space(1)).children(ends);
-    let line = line.child(picture).child(middle).child(ends);
+    let line = line.child(picture).child(middle).child(icon_end(look, IconSize::Sm, ends));
     with_menu(line, format!("download-{id}"), move |s| menu(s, id))
+}
+
+/// `rows` under each other; the room over the first and under the last is left to what's around them.
+pub fn list(look: &Look, label: &str, rows: impl IntoIterator<Item = El>) -> El {
+    col().w_full().my(-px(look, "--iro-space-2")).role("list").label(label).children(rows)
 }
 
 #[cfg(test)]

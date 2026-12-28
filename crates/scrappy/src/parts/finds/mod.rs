@@ -23,17 +23,16 @@ use super::room::tiles;
 use super::{fields, files, note};
 use crate::app::App;
 use crate::format;
+use crate::shell::page::WIDE;
 use crate::theme::{self, px};
 
 pub use look::{KINDS, look_of};
 pub use status::solid;
 
 // ── Constants ─────────────────────────────
-/// How wide a page with finds gets.
-pub const WIDTH: f32 = 960.0;
 const TILE: f32 = 172.0;
 /// A tile's words, about, for the height of rows not drawn yet.
-const WORDS: f32 = 48.0;
+const WORDS: f32 = 50.0;
 const SORTS: [(Sort, &str); 4] =
     [(Sort::Type, "Type"), (Sort::Name, "Name"), (Sort::Largest, "Largest"), (Sort::Smallest, "Smallest")];
 const SELECT: &str = "Select";
@@ -253,8 +252,8 @@ fn filters(s: &App, look: &Look, owner: Owner, layer: &mut Vec<El>) -> El {
     let layout = Segmented::new("find-layout", &layouts, if list.rows { "list" } else { "grid" });
     let layout = layout.size(SegmentedSize::Sm).label("Layout");
     let layout = layout.on_pick(move |s: &mut App, picked: &str| owner.of_mut(s).rows = picked == "list").build(look);
-    let gap = px(look, "--iro-space-3");
-    let end = line().gap(px(look, "--iro-space-2")).items_center().child(sort).child(layout);
+    let gap = px(look, "--iro-space-2");
+    let end = line().gap(gap).items_center().child(sort).child(layout);
     line().w_full().flex_wrap().gap(gap).items_center().justify_between().child(kinds).child(end)
 }
 
@@ -277,17 +276,20 @@ pub fn view(s: &App, look: &Rc<Look>, owner: Owner, actions: Vec<El>, layer: &mu
     let all = Checkbox::new(every).key("find-all").indeterminate(picked > 0 && !every);
     let all = all.label(format!("Select all {}", format::number(list.shown.len() as u64)));
     let all = all.on_toggle(move |s: &mut App| owner.of_mut(s).pick_shown(!every)).build(&**look);
-    let actions = line().gap(gap).items_center().children(actions);
-    let act = line().w_full().flex_wrap().gap(gap).items_center().justify_between().child(all).child(actions);
+    let between = px(&**look, "--iro-space-3");
+    let actions = line().gap(between).items_center().children(actions);
+    let act = line().w_full().flex_wrap().gap(between).items_center().justify_between().child(all).child(actions);
 
     let (columns, height) = if list.rows {
         (1, row::HEIGHT)
     } else {
-        let columns = s.room.columns(gap * 2.0, WIDTH, TILE, gap);
-        (columns, (WIDTH - gap * (columns - 1) as f32) / columns as f32 * 9.0 / 16.0 + WORDS)
+        let columns = s.room.columns(gap * 2.0, WIDE, TILE, gap);
+        (columns, (WIDE - gap * (columns - 1) as f32) / columns as f32 * 9.0 / 16.0 + WORDS)
     };
     let (shown, rows, look_) = (list.shown.clone(), list.rows, look.clone());
-    let finds = col().w_full().role("list").label("Found on the page").growth(GrowthSpec::default());
+    let finds = col().role("list").label("Found on the page").growth(GrowthSpec::default());
+    // A row lights up a little past what's in it, which lines up with everything else.
+    let finds = if rows { finds.mx(-row::ROOM.0).mt(-row::ROOM.1) } else { finds };
     let finds = finds.key(if rows { "find-rows" } else { "find-tiles" }).virtual_rows(
         shown.len().div_ceil(columns),
         height,
