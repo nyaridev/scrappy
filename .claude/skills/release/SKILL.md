@@ -19,8 +19,8 @@ Running copies update themselves from the latest published release (ADR-0037, AD
    change a user notices (none for internal fixes), then which file to download on each system
    (`Scrappy_<version>_x64-setup.exe` on Windows, the `.dmg` on macOS, the `.AppImage` or `.deb` on Linux) and, when
    the extension changed, its `-chrome.zip` or `-firefox.zip`. Show them to the user.
-3. **Checks.** `pnpm check`, `pnpm smoke`, then `build.bat` for the Windows installer. Ask the user to try what the release changes
-   in the installed app.
+3. **Checks.** `pnpm check`, `pnpm smoke`, then `build.bat` for the Windows installer. Ask the user to try what the
+   release changes in the installed app.
 4. **Commit and tag.** Commit only the release's files as `Release <version>`. Tag it:
    `git tag -a v<version> -m "Scrappy <version>"`. No AI attribution.
 5. **Push, only when the user asks:** `git push origin main`, then `git push origin v<version>`. The tag starts the
@@ -29,5 +29,5 @@ Running copies update themselves from the latest published release (ADR-0037, AD
 6. **Publish, only when the user asks:** put the notes on the draft and publish it:
    `gh release edit v<version> -R nyaridev/scrappy --notes-file <notes> --draft=false --latest`.
    Check first that the draft has `latest.json` naming all systems, the installers, `Scrappy_universal.app.tar.gz` and
-   the extension's zips: the updater reads `latest.json` and refuses a file without a valid signature. Never mark it a pre-release: the updater only
-   sees the latest release.
+   the extension's zips: the updater reads `latest.json` and refuses a file without a valid signature. Never mark it a
+   pre-release: the updater only sees the latest release.

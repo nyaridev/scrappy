@@ -35,8 +35,8 @@ One process: the window calls `scrappy-core` directly (ADR-0044). It doesn't dec
   comment naming what iro-ui would need.
 - Colors and sizes come from `--iro-*` tokens through `theme.rs`, never raw values.
 - Nothing jumps: `motion::fold` for what appears above other things, `motion::page` for one page after another.
-- A long list draws only its visible rows (`virtual_rows`), and a window has one such list at a time: Rune draws two
-  wrongly.
+- A long list draws only its visible rows (`virtual_rows`), and a window has one such list at a time (Rune draws two
+  wrongly). A second one picks its rows by hand from the scroll offset, as `gallery/folders.rs` does.
 - Read `cx.window_size()` in no view: it lays everything out at each step of a resize. `s.room` has the size.
 - Every control has a label, works from the keyboard and never relies on color alone. The window buttons stay out of the
   Tab order. When a focused control goes away Rune focuses its neighbour, so a view that replaces another says where the

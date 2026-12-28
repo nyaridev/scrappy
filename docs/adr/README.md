@@ -108,7 +108,7 @@ the base; `tools` → `media` → `grab`/`crawl`/`hunt` build on them; `vault` a
 | M23 | Settings, first-run setup and the update strip natively | done |
 | M24 | Installers and updates, from 1.0.3 on | done |
 | M25 | Tauri and React out: docs, rules, CI | done |
-| M26 | Measured improvement pass | planned |
+| M26 | Measured improvement pass | done |
 
 ### M15: Change the library folder in Settings
 
@@ -126,7 +126,8 @@ the base; `tools` → `media` → `grab`/`crawl`/`hunt` build on them; `vault` a
   in Chrome and Firefox (`pnpm register-host`, then load `extension/.output/`) to try a real send.
 - Decide Scrappy's own licence before the repo goes public (the external tools are GPL; ADR-0002).
 - The native app is built and tested on Windows only: try the macOS and Linux packages, their title bar, tray, player
-  and update from 1.0.3 once a release has built them. macOS now needs 13; Linux needs Vulkan or OpenGL drivers.
+  and update from 1.0.3 once a release has built them. The release notes have to
+  say that macOS now needs 13 and Linux a graphics driver with Vulkan or OpenGL.
 - Tool pins age: bump them now and then (`core.md` → How to update a tool's pin), then run the ignored install test.
 - Linux on ARM and Windows on ARM have no tool downloads yet; they use copies on `PATH`.
 - GPU encoders (NVENC, QSV, AMF, VideoToolbox) for the editor-safe re-encode (ADR-0003), after M3's `libx264`.
