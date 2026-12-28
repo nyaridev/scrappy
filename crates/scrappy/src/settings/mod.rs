@@ -16,6 +16,7 @@ use iro_ui::style::Look;
 use iro_ui::{Button, SectionTitle, Size, Switch, Tab, Tabs, icons};
 
 use crate::app::{App, View};
+use crate::motion;
 use crate::parts::{card, head, note, typed};
 use crate::shell::page::{COLUMN, scrolling};
 use crate::theme::px;
@@ -117,7 +118,8 @@ pub fn view(s: &App, look: &Rc<Look>, layer: &mut Vec<El>) -> El {
             s.preferences.tab = name;
         }
     });
-    let mut parts = vec![tabs.build(&**look, layer).w_full()];
+    let tabs = tabs.build(&**look, layer).w_full();
+    let mut parts = Vec::new();
     match s.preferences.tab {
         "Library" => parts.extend([library::view(s, look, layer), nsfw::view(s, look)]),
         "Downloads" => parts.extend(downloads::view(s, look, layer)),
@@ -129,7 +131,9 @@ pub fn view(s: &App, look: &Rc<Look>, layer: &mut Vec<El>) -> El {
         }
         _ => parts.extend(about::view(s, look)),
     }
-    scrolling(s, look, View::Settings, COLUMN, parts)
+    let tab = col().w_full().gap(px(&**look, "--iro-space-4")).children(parts);
+    let tab = motion::page(look, format!("settings-{}", s.preferences.tab), tab);
+    scrolling(s, look, View::Settings, COLUMN, vec![tabs, tab])
 }
 
 /// Settings on one of its tabs, for scenes and tests.

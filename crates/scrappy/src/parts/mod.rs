@@ -8,6 +8,7 @@ mod kinds;
 pub mod menu;
 pub mod nsfw;
 pub mod picked;
+mod readout;
 pub mod room;
 mod stop;
 mod thumb;
@@ -15,6 +16,7 @@ pub mod tile;
 pub mod typed;
 
 pub use kinds::kind;
+pub use readout::calm;
 pub use stop::stop_button;
 pub use thumb::Thumb;
 

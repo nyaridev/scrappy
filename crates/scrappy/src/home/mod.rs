@@ -15,7 +15,7 @@ use crate::downloads::queue;
 use crate::format;
 use crate::motion;
 use crate::parts::room::tiles;
-use crate::parts::{card, head, kind, no_downloads, note};
+use crate::parts::{calm, card, head, kind, no_downloads, note};
 use crate::shell::center;
 use crate::shell::page::{WIDE, scrolling};
 use crate::theme::px;
@@ -124,7 +124,7 @@ fn month(s: &App, look: &Look, stats: &Stats) -> El {
     );
     let chart = chart.height(CHART).active(s.home.day).on_active(|s: &mut App, day| s.home.day = day);
     let title = SectionTitle::new("Last 30 days").icon(&icons::CALENDAR);
-    card(look, vec![head(look, title, Some(note(look, facts))), chart.build(look)])
+    card(look, vec![head(look, title, Some(note(look, facts))), calm(look, chart.build(look), s.home.day.is_some())])
 }
 
 fn recent(s: &App, look: &Look) -> El {
@@ -153,7 +153,9 @@ fn types(s: &App, look: &Look, stats: &Stats) -> El {
         .format(|bytes| format::bytes(bytes as u64))
         .active(s.home.part)
         .on_active(|s: &mut App, part| s.home.part = part);
-    card(look, vec![SectionTitle::new("Types").icon(&icons::LAYERS).build(look), chart.build(look)])
+    // At once: the words in its middle would slide to their new width.
+    let chart = chart.build(look).instant_changes();
+    card(look, vec![SectionTitle::new("Types").icon(&icons::LAYERS).build(look), chart])
 }
 
 fn sites(s: &App, look: &Look, stats: &Stats) -> El {
@@ -165,7 +167,13 @@ fn sites(s: &App, look: &Look, stats: &Stats) -> El {
         vec![ChartSeries::new("Downloads", top.iter().map(|site| f64::from(site.files)))],
     );
     let chart = chart.horizontal(true).active(s.home.site).on_active(|s: &mut App, site| s.home.site = site);
-    card(look, vec![SectionTitle::new("Sites").icon(&icons::GLOBE).build(look), chart.build(look)])
+    card(
+        look,
+        vec![
+            SectionTitle::new("Sites").icon(&icons::GLOBE).build(look),
+            calm(look, chart.build(look), s.home.site.is_some()),
+        ],
+    )
 }
 
 // ── Public API ────────────────────────────

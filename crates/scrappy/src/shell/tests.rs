@@ -175,3 +175,50 @@ fn a_resize_draws_the_view_again_only_as_its_parts_change_places() {
     resize(&mut rt, 980.0);
     assert_eq!(resize(&mut rt, 900.0), 0);
 }
+
+/// Where the parts for which `is` says so are, from left and top.
+fn places(rt: &Runtime<App>, is: impl Fn(&str, &str) -> bool) -> Vec<[f32; 4]> {
+    let all = rt.elements().into_iter();
+    all.filter(|e| is(e.role, e.key.as_deref().unwrap_or_default())).map(|e| e.rect).collect()
+}
+
+#[test]
+fn a_charts_readout_comes_and_goes_beside_its_bar() {
+    let mut rt = Runtime::new(fake::app(), view, (1200.0, 1800.0), Env::new(false, 1.0));
+    (0..3).for_each(|_| _ = rt.frame(0.5));
+    let readout = |rt: &Runtime<App>| places(rt, |_, key| key == "readout");
+    for chart in ["Downloads per day", "Downloads per site"] {
+        let found =
+            rt.elements().into_iter().find(|e| e.label.as_deref().is_some_and(|label| label.starts_with(chart)));
+        let [x, y, w, h] = found.expect(chart).rect;
+        rt.pointer_move(x + w * 0.4, y + h * 0.4);
+        rt.frame(0.016);
+        let first = readout(&rt);
+        rt.frame(1.0);
+        assert_eq!((first.len(), &first), (1, &readout(&rt)), "{chart} opens in its place");
+        rt.pointer_move(600.0, 5.0);
+        rt.frame(0.016);
+        assert!(readout(&rt).iter().all(|place| *place == first[0]), "{chart} closes in its place");
+        rt.frame(1.0);
+        assert!(readout(&rt).is_empty(), "{chart} is gone");
+    }
+}
+
+#[test]
+fn a_settings_tab_brings_its_own_parts() {
+    let mut rt = window(fake::app());
+    rt.click_by_role("button", "Settings");
+    rt.frame(1.0);
+    for tab in ["Downloads", "App", "Views", "Library"] {
+        rt.click_by_role("tab", tab);
+        rt.frame(0.016);
+        let parts = |rt: &Runtime<App>| places(rt, |role, _| ["switch", "textbox", "spinbutton"].contains(&role));
+        let first = parts(&rt);
+        rt.frame(1.0);
+        let last = parts(&rt);
+        assert_eq!(first.len(), last.len(), "{tab}");
+        // They only rise a little.
+        let near = |(a, b): (&[f32; 4], &[f32; 4])| a[0] == b[0] && a[2] == b[2] && (a[1] - b[1]).abs() <= 8.0;
+        assert!(first.iter().zip(&last).all(near), "{tab}: {first:?} {last:?}");
+    }
+}
