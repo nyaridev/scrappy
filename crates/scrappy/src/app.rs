@@ -12,7 +12,7 @@ use scrappy_core::settings::{Settings, Theme};
 
 use crate::backend::Backend;
 use crate::parts::room::Room;
-use crate::parts::{fields, folder, menu, typed};
+use crate::parts::{fields, folder, menu, nsfw, typed};
 use crate::pictures::Pictures;
 use crate::shell::{curtain, leaving, page, text_menu};
 use crate::system::{edge, start};
@@ -78,6 +78,8 @@ pub struct App {
     pub scrape: scrape::State,
     pub hunt: hunt::State,
     pub gallery: gallery::State,
+    /// Files the NSFW check still has to look at.
+    pub nsfw_left: usize,
     /// The duplicate finder, while it's open.
     pub duplicates: Option<duplicates::State>,
     /// The Gallery file shown large.
@@ -136,6 +138,7 @@ impl App {
             scrape: scrape::State::default(),
             hunt: hunt::State::default(),
             gallery: gallery::State::default(),
+            nsfw_left: 0,
             duplicates: None,
             viewer: None,
             fields: fields::State::default(),
@@ -256,6 +259,7 @@ pub fn library_is(s: &mut App, status: LibraryStatus, tx: &mut Tx) {
     s.gallery = gallery::State::default();
     s.pictures.forget_files();
     library_changed(s, tx);
+    nsfw::check(s);
 }
 
 /// Something in the library folder changed.
@@ -263,6 +267,12 @@ pub fn library_changed(s: &mut App, _: &mut Tx) {
     s.pictures.try_again();
     home::changed(s);
     gallery::changed(s);
+}
+
+/// The NSFW check looked at some files; `left` are still to do.
+pub fn checked(s: &mut App, left: usize, tx: &mut Tx) {
+    s.nsfw_left = left;
+    library_changed(s, tx);
 }
 
 /// The window closed, however it was: without "Close to tray" that ends the app.

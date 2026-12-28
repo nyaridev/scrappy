@@ -8,9 +8,10 @@ use std::time::Duration;
 
 use serde_json::Value;
 
-use super::download::{Found, Saved, collection, record_file, relative, size_of, types_of};
+use super::download::{Found, Saved, collection, describe, record_file, relative, size_of, types_of};
 use super::engine;
 use super::probe::{PREVIEW_ITEMS, Probe};
+use super::said::{self, Said};
 use crate::jobs::Job;
 use crate::tools::{self, Toolbox};
 use crate::vault::{Cookie, CookieFile};
@@ -178,11 +179,21 @@ pub(super) async fn run(toolbox: &Toolbox, order: GalleryOrder, job: &Job) -> Re
     if let Some(limit) = order.limit {
         command.args(["--range", &format!("1-{limit}")]);
     }
-    command.args(["--", &order.url]);
+    command.args(["--Print", said::PRINT, "--", &order.url]);
 
     let total = order.total.or(order.limit).map(u64::from);
-    let (mut saved_files, mut skipped, mut folder, mut failed, mut bytes) = (Vec::new(), 0u32, None, None, 0u64);
+    let (mut saved_files, mut skipped, mut folder, mut failed, mut bytes) =
+        (Vec::<PathBuf>::new(), 0u32, None, None, 0u64);
     let (ok, errors) = engine::run_lines(command, "gallery-dl", job, |line| {
+        if let Some(said) = Said::read_line(line) {
+            // Printed after the file it's about.
+            if let Some(Err(error)) =
+                saved_files.last().map(|file| describe(&order.root, &relative(&order.root, file), &said))
+            {
+                failed = Some(error);
+            }
+            return;
+        }
         let (path, saved) = match line.strip_prefix(SKIPPED_MARK) {
             Some(path) => (PathBuf::from(path.trim()), false),
             None => (PathBuf::from(line.trim()), true),
@@ -192,7 +203,8 @@ pub(super) async fn run(toolbox: &Toolbox, order: GalleryOrder, job: &Job) -> Re
         }
         if saved {
             let (site, user) = site_and_user(&order.root, &path);
-            let found = Found { kind: "social", url: &order.url, site, user, transferred: None };
+            let said = &Said::default();
+            let found = Found { kind: "social", url: &order.url, site, user, transferred: None, said };
             bytes += size_of(&path).unwrap_or(0);
             match record_file(&order.root, &path, found, None) {
                 Ok(_) => saved_files.push(path.clone()),

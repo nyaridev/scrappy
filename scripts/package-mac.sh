@@ -18,6 +18,8 @@ for program in scrappy scrappy-host; do
 done
 sed "s/@VERSION@/$version/" build/mac/Info.plist > "$app/Contents/Info.plist"
 cp build/icon.icns "$app/Contents/Resources/icon.icns"
+# The NSFW model inside the program has to come with its license (ADR-0046).
+cp crates/scrappy-nsfw/LICENSE-MODEL.txt "$app/Contents/Resources/LICENSE-nsfw-model.txt"
 
 # No Apple certificate: signed with none ("ad hoc"), which Apple silicon needs to start it at all.
 codesign --force --sign - "$app/Contents/MacOS/scrappy-host"

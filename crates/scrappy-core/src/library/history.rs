@@ -9,6 +9,7 @@ use rusqlite::{Connection, params};
 use serde::Serialize;
 
 use super::catalog;
+use super::marks::{Mark, NsfwOptions, NsfwShow};
 
 // ── Constants ─────────────────────────────
 /// How many days the per-day counts cover, today included.
@@ -61,6 +62,7 @@ pub struct RecentDownload {
     pub bytes: u64,
     /// Unix seconds.
     pub downloaded_at: i64,
+    pub nsfw: bool,
 }
 
 // ── Private helpers ───────────────────────
@@ -128,17 +130,18 @@ pub fn stats(root: &Path) -> Result<Stats, String> {
     })
 }
 
-/// The `limit` latest downloads, newest first.
-pub fn recent(root: &Path, limit: u32) -> Result<Vec<RecentDownload>, String> {
+/// The `limit` latest downloads, newest first, without NSFW ones when those are hidden.
+pub fn recent(root: &Path, limit: u32, nsfw: NsfwOptions) -> Result<Vec<RecentDownload>, String> {
     let connection = catalog::open(root)?;
     let mut statement = connection
         .prepare(
-            "SELECT path, kind, site, size_bytes, downloaded_at FROM downloads
-             ORDER BY downloaded_at DESC, id DESC LIMIT ?1",
+            "SELECT downloads.path, kind, downloads.site, downloads.size_bytes, downloaded_at,
+                 nsfw.size_bytes, modified, score, nsfw.site, mine
+             FROM downloads LEFT JOIN nsfw ON nsfw.path = downloads.path ORDER BY downloaded_at DESC, id DESC",
         )
         .map_err(error)?;
     let rows = statement
-        .query_map(params![limit], |row| {
+        .query_map([], |row| {
             let path: String = row.get(0)?;
             let name = Path::new(&path).file_stem().map_or_else(|| path.clone(), |s| s.to_string_lossy().into());
             Ok(RecentDownload {
@@ -148,10 +151,13 @@ pub fn recent(root: &Path, limit: u32) -> Result<Vec<RecentDownload>, String> {
                 site: row.get(2)?,
                 bytes: unsigned(row.get(3)?),
                 downloaded_at: row.get(4)?,
+                nsfw: Mark::from_row(row, 5)?.nsfw(nsfw.strictness),
             })
         })
         .map_err(error)?;
-    rows.collect::<Result<_, _>>().map_err(error)
+    // Read only until there are enough.
+    let shown = rows.filter(|file| nsfw.show != NsfwShow::Hide || !file.as_ref().is_ok_and(|file| file.nsfw));
+    shown.take(limit as usize).collect::<Result<_, _>>().map_err(error)
 }
 
 /// Every link the catalog has saved a file from.
@@ -187,6 +193,7 @@ pub fn locate(root: &Path, relative: &str) -> Result<PathBuf, String> {
 mod tests {
     use super::{locate, recent, sources, stats, today};
     use crate::library::catalog::{self, Record};
+    use crate::library::marks::NsfwOptions;
     use std::fs;
 
     fn library() -> tempfile::TempDir {
@@ -218,7 +225,7 @@ mod tests {
         assert!(numbers.kinds.is_empty() && numbers.sites.is_empty());
         assert_eq!(numbers.days.len(), 30);
         assert!(numbers.days.windows(2).all(|pair| pair[0].day < pair[1].day));
-        assert!(recent(root.path(), 10).unwrap().is_empty());
+        assert!(recent(root.path(), 10, NsfwOptions::default()).unwrap().is_empty());
     }
 
     #[test]
@@ -239,7 +246,7 @@ mod tests {
         assert_eq!((today.files, today.bytes), (4, 1450));
 
         assert_eq!(sources(root.path()).unwrap().len(), 1);
-        let latest = recent(root.path(), 2).unwrap();
+        let latest = recent(root.path(), 2, NsfwOptions::default()).unwrap();
         assert_eq!(latest.len(), 2);
         assert_eq!(latest[0].name, "Four");
         assert_eq!(latest[1].path, "Audio/b/Three [3].mp3");

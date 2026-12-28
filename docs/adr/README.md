@@ -10,6 +10,7 @@ Rune and iro-ui that shows what core says and passes clicks on (ADR-0044).
 crates/scrappy-core/   all logic, one module per system; no window code
 crates/scrappy/        the window, on Rune and iro-ui: shell/, a folder per page, parts/, system/ (tray, start entry), fake/ (scenes)
 crates/scrappy-host/   native-messaging relay the browser starts (M5)
+crates/scrappy-nsfw/   how likely a picture is NSFW: Marqo's model and the code that runs it
 extension/             WXT browser extension: one popup, Chrome/Brave/Edge and Firefox builds
 packs/                 built-in source packs for Hunt (lists of sites), TOML
 docs/adr/              this overview and the decisions
@@ -21,9 +22,10 @@ scripts/               checks, smoke test, packaging, signing
 
 | Module | Owns | May depend on |
 |---|---|---|
-| `scrappy-core` | every behavior: library, jobs, tools, media, grab, crawl, hunt, dedupe, vault, bridge, settings, update, logging | crates.io crates; never `rune` or `iro-ui` |
+| `scrappy-core` | every behavior: library, jobs, tools, media, grab, crawl, hunt, dedupe, nsfw, vault, bridge, settings, update, logging | `scrappy-nsfw`, crates.io crates; never `rune` or `iro-ui` |
 | `scrappy` | the window, tray and start entry; handing calls to core off the window's thread | `scrappy-core`, `iro-ui`, `rune` |
 | `scrappy-host` | relaying extension frames to the app | std, a local-socket crate; not `scrappy-core` |
+| `scrappy-nsfw` | how likely a picture is NSFW, from its pixels | std only |
 | `extension/` | listing a page's media, sending a pick | WXT, React; the app only through native messaging |
 
 Inside core, modules use each other only through their `pub` API. `jobs`, `logging`, `settings` and `library` are
@@ -36,7 +38,7 @@ the base; `tools` → `media` → `grab`/`crawl`/`hunt` build on them; `vault` a
 | [0001](0001-rust-core-thin-shell-display-only-ui.md) | Rust core, thin Tauri shell, display-only UI | Partly superseded by 0044 (the shell and the window) |
 | [0002](0002-external-engines-as-managed-tools.md) | External engines as managed tools | Accepted (lists load as they come: 0030) |
 | [0003](0003-editor-safe-encoding-presets.md) | Editor-safe encoding presets | Accepted |
-| [0004](0004-library-folder-and-catalog.md) | The library folder and its catalog | Accepted (preferences in the settings file: 0034; changing the folder: 0039) |
+| [0004](0004-library-folder-and-catalog.md) | The library folder and its catalog | Accepted (preferences in the settings file: 0034; changing the folder: 0039; NSFW marks and tags: 0046) |
 | [0005](0005-security-and-secrets.md) | Security and secrets | Accepted (no web page in the window: 0044) |
 | [0006](0006-browser-extension-quick-send.md) | Browser extension: a quick-send popup over native messaging | Accepted (host registration: 0014; in-page buttons: 0035) |
 | [0007](0007-grab-page-media-discovery.md) | Grab: finding everything downloadable on a page | Accepted (depth, smallest size, duplicates: 0029; saving as found: 0031; browser only: 0032) |
@@ -78,6 +80,7 @@ the base; `tools` → `media` → `grab`/`crawl`/`hunt` build on them; `vault` a
 | [0043](0043-mp4-and-mp3-buttons-on-youtube.md) | MP4 and MP3 buttons on YouTube; a send can name a preset | Accepted |
 | [0044](0044-native-window-on-rune.md) | A native window in Rust, on Rune and iro-ui | Accepted |
 | [0045](0045-quitting-asks-and-cleans-up.md) | Quitting asks while something runs, and cleans up | Accepted |
+| [0046](0046-nsfw-check-and-video-tags.md) | Scrappy checks for NSFW files itself and blurs or hides them; videos keep their site's tags | Accepted |
 
 ## Milestones
 
@@ -110,6 +113,7 @@ the base; `tools` → `media` → `grab`/`crawl`/`hunt` build on them; `vault` a
 | M24 | Installers and updates, from 1.0.3 on | done |
 | M25 | Tauri and React out: docs, rules, CI | done |
 | M26 | Measured improvement pass | done |
+| M27 | NSFW files blurred or hidden, videos filtered by tag | done |
 
 ### M15: Change the library folder in Settings
 
@@ -123,6 +127,7 @@ the base; `tools` → `media` → `grab`/`crawl`/`hunt` build on them; `vault` a
 
 ### Later
 
+- Videos downloaded before ADR-0046 have no tags: getting them means asking each one's site again.
 - The extension is tested by its parts (socket, relay, message checks) and a hello through the real host; load it
   in Chrome and Firefox (`pnpm register-host`, then load `extension/.output/`) to try a real send.
 - Decide Scrappy's own licence before the repo goes public (the external tools are GPL; ADR-0002).

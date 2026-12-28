@@ -20,7 +20,7 @@ A desktop app for keeping things from the web, for Windows, macOS and Linux.
 | **Grab** | Lists every video, stream, image and file on a page and the pages it links to, to a depth, and saves the ones you pick or all of them as it finds them. |
 | **Scrape** | Mirrors a site to read offline, then lets you pick which of its images and videos to save, or saves one page with everything it needs. |
 | **Hunt** | Finds images by topic across the web. |
-| **Gallery** | Shows everything in the library folder, and removes duplicates. |
+| **Gallery** | Shows everything in the library folder, finds videos by tag, blurs or hides NSFW files, and removes duplicates. |
 
 No accounts, no telemetry: everything stays in the library folder you pick.
 
@@ -60,4 +60,5 @@ Scrappy is native Rust: `crates/scrappy-core/` does all the work, and `crates/sc
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE). The NSFW check uses a model by Marqo under Apache 2.0:
+see [crates/scrappy-nsfw](crates/scrappy-nsfw/README.md).

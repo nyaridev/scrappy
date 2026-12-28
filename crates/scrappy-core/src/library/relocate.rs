@@ -8,6 +8,8 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use tokio::sync::Mutex;
+
 use super::disk::OnChange;
 use super::folder::{check, setup};
 use crate::jobs::{Job, JobId, JobPhase, Jobs};
@@ -125,12 +127,14 @@ pub fn check_move(root: &Path, input: &str) -> Result<PathBuf, String> {
 }
 
 /// Starts moving the library to `input` as a job, unless downloads are `busy`; when the copy is checked, the settings
-/// switch to it and `on_change` is called. Returns the job's id.
+/// switch to it and `on_change` is called. It holds `writing` all the while, which whoever writes to the catalog by
+/// itself takes for each write. Returns the job's id.
 pub fn start_move(
     jobs: &Arc<Jobs>,
     settings: Store,
     input: &str,
     busy: bool,
+    writing: Arc<Mutex<()>>,
     on_change: OnChange,
 ) -> Result<JobId, String> {
     if busy {
@@ -139,6 +143,7 @@ pub fn start_move(
     let root = settings.library_root()?;
     let target = check_move(&root, input)?;
     Ok(jobs.start(move |job| async move {
+        let _still = writing.lock_owned().await;
         let copy = {
             let (root, target) = (root.clone(), target.clone());
             tokio::task::spawn_blocking(move || copy_library(&root, &target, &job))
@@ -199,7 +204,15 @@ mod tests {
         }));
         let changed = Arc::new(Mutex::new(false));
         let flag = changed.clone();
-        start_move(&jobs, settings.clone(), text(&new), false, Arc::new(move || *flag.lock().unwrap() = true)).unwrap();
+        start_move(
+            &jobs,
+            settings.clone(),
+            text(&new),
+            false,
+            Arc::default(),
+            Arc::new(move || *flag.lock().unwrap() = true),
+        )
+        .unwrap();
         for _ in 0..200 {
             if finished.lock().unwrap().is_some() {
                 break;
@@ -213,7 +226,7 @@ mod tests {
         assert!(old.join("Videos/someone/clip.mp4").is_file(), "the old folder stays");
         assert_eq!(settings.library_root().unwrap(), new);
         assert!(*changed.lock().unwrap());
-        let busy = start_move(&jobs, settings, text(dir.path()), true, Arc::new(|| {}));
+        let busy = start_move(&jobs, settings, text(dir.path()), true, Arc::default(), Arc::new(|| {}));
         assert_eq!(busy.unwrap_err(), "Wait for the downloads to finish first.");
     }
 

@@ -9,13 +9,14 @@ use rusqlite::params;
 
 use super::catalog;
 use super::history::locate;
+use super::marks::drop_marks;
 
 // ── Constants ─────────────────────────────
 /// The app's own folder: the catalog and thumbnails.
 const APP_FOLDER: &str = ".scrappy";
 
 // ── Private helpers ───────────────────────
-/// Drops `path`'s row, or every row inside it when it's a folder.
+/// Drops what's kept of `path`, or of every file inside it when it's a folder.
 fn forget(root: &Path, path: &str) -> Result<(), String> {
     let connection = catalog::open(root)?;
     connection
@@ -23,8 +24,8 @@ fn forget(root: &Path, path: &str) -> Result<(), String> {
             "DELETE FROM downloads WHERE path = ?1 OR substr(path, 1, length(?2)) = ?2",
             params![path, format!("{path}/")],
         )
-        .map_err(|e| format!("Can't update the library catalog: {e}"))?;
-    Ok(())
+        .and_then(|_| drop_marks(&connection, path))
+        .map_err(|e| format!("Can't update the library catalog: {e}"))
 }
 
 // ── Public API ────────────────────────────

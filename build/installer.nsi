@@ -31,6 +31,8 @@ RequestExecutionLevel user
 !define /ifndef DESK "$DESKTOP"
 !define EXE "${BINARY}.exe"
 !define HOSTEXE "scrappy-host.exe"
+; The license of the NSFW model inside the program, which has to come with it (ADR-0046).
+!define LICENSE "LICENSE-nsfw-model.txt"
 !define UNINSTALL "Software\Microsoft\Windows\CurrentVersion\Uninstall\${NAME}"
 ; Remembers the folder, also once Scrappy is uninstalled.
 !define FOLDER "Software\nyaridev\${NAME}"
@@ -196,6 +198,7 @@ Section
   Delete "$INSTDIR\${HOSTEXE}.old"
   Rename "$INSTDIR\${HOSTEXE}" "$INSTDIR\${HOSTEXE}.old"
   File "/oname=${HOSTEXE}" "${HOST}"
+  File "/oname=${LICENSE}" "..\crates\scrappy-nsfw\LICENSE-MODEL.txt"
   Delete "$INSTDIR\${HOSTEXE}.old"
   WriteUninstaller "$INSTDIR\uninstall.exe"
 
@@ -244,6 +247,7 @@ Section "un.${NAME}"
   Delete "$INSTDIR\${HOSTEXE}.old"
   Rename "$INSTDIR\${HOSTEXE}" "$INSTDIR\${HOSTEXE}.old"
   Delete "$INSTDIR\${HOSTEXE}.old"
+  Delete "$INSTDIR\${LICENSE}"
   Delete "$INSTDIR\uninstall.exe"
   RMDir "$INSTDIR"
   Delete "${MENU}\${NAME}.lnk"

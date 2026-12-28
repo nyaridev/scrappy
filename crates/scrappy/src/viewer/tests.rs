@@ -65,3 +65,27 @@ fn each_way_to_show_a_file_is_tried_once() {
     assert_eq!(ways(MediaView::Video), [Remake::Repack, Remake::Encode]);
     assert_eq!(ways(MediaView::Picture), [Remake::Repack]);
 }
+
+#[test]
+fn the_arrows_pass_over_blurred_files_unless_one_was_opened() {
+    let mut rt = page(MediaView::Picture);
+    let count = |rt: &Runtime<App>| shown(&rt.state).count();
+    let blurred = rt.state.gallery.items.iter().filter(|item| item.nsfw && item.view.is_some()).count();
+    assert!(blurred > 1);
+    let clear = count(&rt);
+    assert_eq!(clear + blurred, rt.state.gallery.items.iter().filter(|item| item.view.is_some()).count());
+
+    // The check finds the one that shows: it stays, with its place.
+    let path = rt.state.viewer.as_ref().unwrap().path.clone();
+    let mut items = rt.state.gallery.items.to_vec();
+    items.iter_mut().find(|item| item.path == path).unwrap().nsfw = true;
+    rt.state.gallery.items = items.into();
+    assert!(at(&rt).is_some());
+
+    let first = rt.state.gallery.items.iter().find(|item| item.nsfw && item.view.is_some()).unwrap().path.clone();
+    rt.update(move |s, _| open(s, &first));
+    assert_eq!(count(&rt), clear + blurred, "opened on one, it goes through them all");
+    rt.state.settings.preferences.nsfw.show = scrappy_core::library::NsfwShow::Show;
+    rt.update(|s, _| s.viewer = None);
+    assert_eq!(count(&rt), clear + blurred);
+}

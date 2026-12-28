@@ -17,6 +17,7 @@ use scrappy_core::hunt::Hunts;
 use scrappy_core::jobs::{JobEvent, Jobs, Reporter};
 use scrappy_core::library::{Disk, OnChange};
 use scrappy_core::media::{Downloads, Thumbnails};
+use scrappy_core::nsfw::Checker;
 use scrappy_core::settings::Store;
 use scrappy_core::tools::Toolbox;
 use scrappy_core::vault::{KeySource, Vault};
@@ -50,6 +51,7 @@ pub struct Services {
     pub hunts: Hunts,
     pub disk: Disk,
     pub thumbnails: Thumbnails,
+    pub nsfw: Checker,
     /// Tells the window that the library changed.
     pub library_changed: OnChange,
 }
@@ -110,12 +112,19 @@ fn services(window: &AppHandle<App>, folders: Folders, settings: Store) -> Servi
     let downloads = Downloads::new(toolbox.clone(), vault.clone()).kept_in(&folders.data).limited(&saved.downloads);
     let jobs = Jobs::new(reporter(window.clone()));
     jobs.continue_after(downloads.last_id());
-    let (handed, changed) = (window.clone(), window.clone());
-    let library_changed: OnChange = Arc::new(move || changed.update(app::library_changed));
+    let (handed, changed, checked) = (window.clone(), window.clone(), window.clone());
+    let nsfw =
+        Checker::new(toolbox.clone(), Arc::new(move |left| checked.update(move |s, tx| app::checked(s, left, tx))));
+    let checker = nsfw.clone();
+    let library_changed: OnChange = Arc::new(move || {
+        changed.update(app::library_changed);
+        checker.wake();
+    });
     Services {
         inbox: Inbox::new(Arc::new(move || handed.update(app::handed))),
         disk: Disk::new(library_changed.clone()),
         library_changed,
+        nsfw,
         thumbnails: Thumbnails::new(toolbox.clone()),
         duplicates: Duplicates::default(),
         scans: Scans::default(),
@@ -130,7 +139,7 @@ fn services(window: &AppHandle<App>, folders: Folders, settings: Store) -> Servi
     }
 }
 
-/// What goes on by itself: the extension's listener, and the tools' versions read ahead before yt-dlp updates itself.
+/// What goes on by itself: the extension's listener, the NSFW check, and the tools' versions read ahead before yt-dlp updates itself.
 fn begin(services: &Arc<Services>) {
     let bridge = Bridge {
         downloads: services.downloads.clone(),
@@ -140,6 +149,7 @@ fn begin(services: &Arc<Services>) {
         inbox: services.inbox.clone(),
     };
     tokio::spawn(bridge::serve(bridge, bridge::socket_name(config::own().as_deref())));
+    tokio::spawn(services.nsfw.clone().run(services.settings.clone(), services.disk.clone()));
     let (toolbox, update) = (services.toolbox.clone(), services.settings.get().preferences.update_yt_dlp);
     tokio::spawn(async move {
         toolbox.status().await;

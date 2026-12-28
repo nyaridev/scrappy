@@ -7,6 +7,7 @@ use std::path::Path;
 use rusqlite::params;
 
 use super::catalog;
+use super::marks::drop_marks;
 
 // ── Constants ─────────────────────────────
 /// Picture types duplicate removal reads, by extension.
@@ -84,6 +85,7 @@ pub fn forget(root: &Path, paths: &[String]) -> Result<(), String> {
     for path in paths {
         transaction
             .execute("DELETE FROM downloads WHERE path = ?1", params![path])
+            .and_then(|_| drop_marks(&transaction, path))
             .map_err(|e| format!("Can't update the library catalog: {e}"))?;
     }
     transaction.commit().map_err(|e| format!("Can't update the library catalog: {e}"))

@@ -75,3 +75,32 @@ fn the_wheel_scrolls_the_tiles() {
         before = now;
     }
 }
+
+#[test]
+fn only_the_blurred_picture_of_an_nsfw_file_is_asked_for() {
+    use crate::pictures::Source;
+    use scrappy_core::library::NsfwShow;
+
+    let mut rt = page(20);
+    let path = rt.state.gallery.items.iter().find(|item| item.nsfw).unwrap().path.clone();
+    let (clear, blurred) = (Source::File(path.clone()), Source::Blurred(path));
+    assert!(rt.state.pictures.asked_for(&blurred) && !rt.state.pictures.asked_for(&clear));
+    rt.update(|s, _| s.settings.preferences.nsfw.show = NsfwShow::Show);
+    rt.frame(0.1);
+    assert!(rt.state.pictures.asked_for(&clear), "shown as any other once they're to show");
+}
+
+#[test]
+fn a_changed_setting_or_tag_reads_the_library_again() {
+    let mut rt = page(20);
+    let reads = |rt: &mut Runtime<App>| {
+        rt.update(|s, tx| poll(s, 100.0, tx));
+        std::mem::take(&mut rt.state.gallery.loading)
+    };
+    assert!(!reads(&mut rt));
+    rt.state.gallery.tag = Some("music".into());
+    assert!(reads(&mut rt));
+    assert!(!reads(&mut rt));
+    rt.state.settings.preferences.nsfw.show = scrappy_core::library::NsfwShow::Hide;
+    assert!(reads(&mut rt));
+}

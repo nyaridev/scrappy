@@ -16,7 +16,9 @@ mod presets;
 mod probe;
 mod probes;
 mod route;
+mod said;
 mod shown_copy;
+mod stills;
 mod thumbnail;
 
 pub use download::example_name;
@@ -28,4 +30,5 @@ pub use presets::{PresetInfo, presets};
 pub use probe::{ListEntry, Probe, Section};
 pub use probes::Probes;
 pub use shown_copy::{Remake, ShownCopy, shown_copy};
+pub use stills::stills;
 pub use thumbnail::{Thumbnails, picture_bytes};

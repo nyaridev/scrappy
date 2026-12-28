@@ -16,7 +16,7 @@ use crate::app::{App, View};
 use crate::parts::menu::{Menu, with_menu};
 use crate::parts::room::tiles;
 use crate::parts::tile::Tile;
-use crate::parts::{fields, files, kind, note};
+use crate::parts::{fields, files, kind, note, nsfw};
 use crate::shell::{Confirm, center, page};
 use crate::theme::px;
 use crate::{duplicates, format, viewer};
@@ -29,9 +29,14 @@ const SORTS: [(GallerySort, &str); 4] = [
     (GallerySort::Name, "Name"),
 ];
 const ALL: &str = "All types";
+const ALL_TAGS: &str = "All tags";
+/// The tag filter lists this many, the most used; the search finds the rest.
+const TAGS: usize = 300;
 const TILE: f32 = 190.0;
 /// A tile's words, about, for the height of rows not drawn yet.
 const WORDS: f32 = 52.0;
+/// Beside the folders, a page narrower than this has the search on a line of its own once there's a tag filter.
+const ONE_LINE: f32 = 680.0;
 const DELETE: &str = "Delete";
 
 // ── Private helpers ───────────────────────
@@ -50,6 +55,19 @@ fn toolbar(s: &App, look: &Look, layer: &mut Vec<El>) -> El {
         s.gallery.kind = (!kind.is_empty()).then(|| kind.into());
     });
     let kinds = kinds.label("Type").width(140.0).build(look, layer);
+    let tags = (!s.gallery.tags.is_empty() || s.gallery.tag.is_some()).then(|| {
+        let picked = s.gallery.tag.as_deref().unwrap_or_default();
+        let mut tags = vec![SelectOption::new("", ALL_TAGS)];
+        let listed = s.gallery.tags.iter().take(TAGS);
+        tags.extend(listed.map(|(tag, files)| SelectOption::new(tag, tag).hint(format::number(u64::from(*files)))));
+        if !tags.iter().any(|tag| tag.value == picked) {
+            tags.push(SelectOption::new(picked, picked));
+        }
+        let tags = fields::select(s, "gallery-tag", &tags, picked, |s, tag| {
+            s.gallery.tag = (!tag.is_empty()).then(|| tag.into());
+        });
+        tags.label("Tag").width(140.0).build(look, layer)
+    });
     let options = SORTS.map(|(_, label)| SelectOption::new(label, label));
     let now = SORTS.iter().find(|(sort, _)| *sort == s.gallery.sort).map_or("", |(_, label)| label);
     let sort = fields::select(s, "gallery-sort", &options, now, |s, picked| {
@@ -61,20 +79,26 @@ fn toolbar(s: &App, look: &Look, layer: &mut Vec<El>) -> El {
     let find = IconButton::new(&icons::DUPLICATE, "Find duplicates").size(IconSize::Md).key("find-duplicates");
     let find = find.on_press(|s: &mut App| duplicates::open(s, None)).build(look);
     let search = row().grow(1.0).min_w(0.0).child(search.build(look).w_full());
-    row().w_full().gap(gap).items_center().child(search).child(kinds).child(sort).child(find)
+    let line = || row().w_full().gap(gap).items_center();
+    if tags.is_some() && s.room.width() - folders::WIDTH < ONE_LINE {
+        // The three share the line evenly.
+        let filters = [Some(kinds), tags, Some(sort)].into_iter().flatten();
+        let filters = line().children(filters.map(|filter| filter.grow(1.0).flex_basis(0.0).min_w(0.0)));
+        return col().w_full().gap(gap).child(line().child(search).child(find)).child(filters);
+    }
+    line().child(search).child(kinds).children(tags).child(sort).child(find)
 }
 
-fn menu(path: &str) -> Menu {
-    let entries = vec![
-        MenuEntry::Action(files::open_action()),
-        MenuEntry::Action(files::show_action()),
-        MenuEntry::Separator,
-        MenuEntry::Action(MenuAction::new(DELETE).icon(&icons::TRASH).danger(true)),
-    ];
+fn menu(s: &App, path: &str, marked: bool) -> Menu {
+    let mut entries = vec![MenuEntry::Action(files::open_action()), MenuEntry::Action(files::show_action())];
+    entries.extend(nsfw::entry(s, marked));
+    entries.push(MenuEntry::Separator);
+    entries.push(MenuEntry::Action(MenuAction::new(DELETE).icon(&icons::TRASH).danger(true)));
     let path = path.to_string();
     Menu::new(entries, move |s, picked, _| match picked {
         files::OPEN => files::open(s, &path),
         files::SHOW => files::show(s, &path),
+        nsfw::IS | nsfw::IS_NOT => nsfw::mark(s, &path, picked == nsfw::IS),
         _ => ask_to_delete(s, &path, false),
     })
 }
@@ -82,10 +106,11 @@ fn menu(path: &str) -> Menu {
 fn tile(s: &App, look: &Look, item: &GalleryItem) -> El {
     let facts = [item.duration.map(format::duration), Some(format::bytes(item.bytes)), item.site.clone()];
     let (path, own, viewed) = (item.path.clone(), item.path.clone(), item.view.is_some());
-    let tile = Tile { path: &item.path, name: &item.name, kind: &item.kind, facts: format::facts(facts) };
+    let (facts, marked) = (format::facts(facts), item.nsfw);
+    let tile = Tile { path: &item.path, name: &item.name, kind: &item.kind, facts, nsfw: marked };
     let tile =
         tile.build(s, look, move |s: &mut App| if viewed { viewer::open(s, &path) } else { files::open(s, &path) });
-    with_menu(tile, format!("tile-{}", item.path), move |_| Some(menu(&own)))
+    with_menu(tile, format!("tile-{}", item.path), move |s| Some(menu(s, &own, marked)))
 }
 
 fn grid(s: &App, look: &Rc<Look>, gap: f32) -> El {

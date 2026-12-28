@@ -38,6 +38,22 @@ const MIGRATIONS: &[&str] = &[
     ALTER TABLE downloads ADD COLUMN width INTEGER;
     ALTER TABLE downloads ADD COLUMN height INTEGER;
 ",
+    "
+    -- By path, as files that weren't downloaded are checked too (ADR-0046).
+    CREATE TABLE nsfw (
+        path       TEXT PRIMARY KEY,
+        size_bytes INTEGER,                    -- the file's when it was checked; empty before
+        modified   INTEGER,                    -- the same, unix seconds
+        score      REAL,                       -- how likely it's NSFW, 0 to 1; empty when it can't be read
+        site       INTEGER NOT NULL DEFAULT 0, -- its site says it's for adults
+        mine       INTEGER                     -- what the user said, which wins
+    ) WITHOUT ROWID;
+    CREATE TABLE tags (
+        path TEXT NOT NULL,
+        tag  TEXT NOT NULL,
+        PRIMARY KEY (path, tag)
+    ) WITHOUT ROWID;
+",
 ];
 
 // ── Types ─────────────────────────────────

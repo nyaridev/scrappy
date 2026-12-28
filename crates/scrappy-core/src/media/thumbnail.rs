@@ -1,17 +1,20 @@
 //! Thumbnail: a small JPEG of a library file for the Gallery, made once with FFmpeg (an image scaled down, a video's
 //! frame a few seconds in) and kept in `.scrappy/thumbs/`. An SVG is its own. A link whose listing has videos but no
 //! picture (a post on X) gets its first video's first frame the same way, straight from the web, and so does each of
-//! Grab's finds: those come as `data:` URLs, which the extension takes too.
+//! Grab's finds: those come as `data:` URLs, which the extension takes too. An NSFW file's comes blurred (ADR-0046).
 
 // ── Imports ───────────────────────────────
 use std::ffi::OsStr;
 use std::fs;
+use std::io::Cursor;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
+use image::imageops::FilterType;
+use image::{DynamicImage, ImageFormat};
 use sha2::{Digest, Sha256};
 use tokio::sync::Semaphore;
 
@@ -29,6 +32,8 @@ const AT_ONCE: usize = 3;
 const WEB_AT_ONCE: usize = 8;
 /// Where in a video the frame is taken; a shorter video gives its first frame.
 const VIDEO_AT: &str = "3";
+/// A blurred thumbnail keeps only this many pixels each way: shapes and colors, nothing to make out.
+const BLURRED: u32 = 10;
 const SVG_MAX_BYTES: u64 = 1_000_000;
 const VIDEO: &[&str] = &["mp4", "m4v", "mov", "mkv", "webm", "avi", "flv", "wmv", "ogv", "3gp"];
 const IMAGE: &[&str] = &["jpg", "jpeg", "png", "webp", "gif", "avif", "bmp", "tif", "tiff", "heic", "jxl", "ico"];
@@ -82,6 +87,16 @@ async fn web_frame(ffmpeg: &Path, url: &str, at: Option<&str>) -> Option<String>
         return None;
     }
     fs::read(&out).ok().map(|bytes| data_url("image/jpeg", &bytes))
+}
+
+/// `picture` so blurred that nothing can be made out, as a PNG of the same shape.
+fn blur(picture: &DynamicImage) -> Option<Vec<u8>> {
+    let small = picture.thumbnail(BLURRED, BLURRED);
+    let (width, height) = (small.width() * 16, small.height() * 16);
+    let mut bytes = Vec::new();
+    let smooth = small.resize_exact(width, height, FilterType::CatmullRom).into_rgb8();
+    smooth.write_to(&mut Cursor::new(&mut bytes), ImageFormat::Png).ok()?;
+    Some(bytes)
 }
 
 // ── Public API ────────────────────────────
@@ -155,11 +170,17 @@ impl Thumbnails {
         }
         Ok(Some(thumb))
     }
+
+    /// The same blurred, as a picture's bytes, so the clear one never reaches the window.
+    pub async fn blurred(&self, root: &Path, path: &str) -> Option<Vec<u8>> {
+        let thumb = self.of_file(root, path).await.ok().flatten()?;
+        tokio::task::spawn_blocking(move || blur(&image::open(thumb).ok()?)).await.ok().flatten()
+    }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{Thumbnails, data_url, fresh, picture_bytes};
+    use super::{Thumbnails, blur, data_url, fresh, picture_bytes};
     use crate::tools::Toolbox;
     use std::fs;
 
@@ -173,6 +194,15 @@ mod tests {
         assert_eq!(thumbnails.of_file(root, "song.mp3").await.unwrap(), None);
         assert!(thumbnails.of_file(root, "logo.svg").await.unwrap().unwrap().ends_with("logo.svg"));
         assert!(thumbnails.of_file(root, "../outside.jpg").await.is_err());
+    }
+
+    #[test]
+    fn a_blurred_picture_keeps_its_shape_and_no_detail() {
+        // Stripes one pixel wide: blurred, they're one even gray.
+        let stripes = image::RgbImage::from_fn(320, 180, |x, _| image::Rgb([if x % 2 == 0 { 0 } else { 255 }; 3]));
+        let blurred = image::load_from_memory(&blur(&stripes.into()).unwrap()).unwrap().into_rgb8();
+        assert_eq!(blurred.dimensions(), (160, 96));
+        assert!(blurred.pixels().all(|pixel| pixel.0[0].abs_diff(127) < 12));
     }
 
     #[test]

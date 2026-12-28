@@ -10,12 +10,14 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 
 use futures_util::stream::{self, StreamExt};
+use serde::Deserialize;
 use tokio::process::Command;
 
 use super::download::{FILE_MARK, Found, Saved, collection, escape_template, finish, record_file, relative, size_of};
 use super::engine;
 use super::presets::Preset;
 use super::probe::Info;
+use super::said::Said;
 use crate::jobs::{Job, Queue};
 use crate::library::template;
 use crate::tools::Toolbox;
@@ -48,10 +50,18 @@ pub(super) struct PlaylistOrder {
     pub slots: Queue,
 }
 
+/// A video as yt-dlp prints it once it's saved, on one line: several run side by side.
+#[derive(Deserialize)]
+struct SavedVideo {
+    filepath: PathBuf,
+    #[serde(flatten)]
+    said: Said,
+}
+
 /// What the yt-dlp runs saw so far.
 #[derive(Default)]
 struct Seen {
-    saved: Vec<PathBuf>,
+    saved: Vec<SavedVideo>,
     skipped: u32,
     total: Option<u64>,
     /// A run failed; `errors` holds its last error output.
@@ -87,7 +97,7 @@ fn command(
     command
         // `--no-quiet` keeps the "already recorded" lines that `--print` would hide; `-i` goes on past a failed video.
         .args(["--newline", "--no-mtime", "--no-simulate", "--no-quiet", "--no-progress", "-i"])
-        .args(["--print", &format!("after_move:{FILE_MARK}%(filepath)s")])
+        .args(["--print", &format!("after_move:{FILE_MARK}%(.{{filepath,age_limit,tags,categories}})j")])
         .args(["-f", &order.preset.format(order.max_height)])
         .args(order.preset.yt_dlp)
         // shortcut: runs side by side append to one archive; a line lost to a clash only means that video downloads
@@ -103,10 +113,10 @@ fn command(
 /// Reads one of yt-dlp's lines into `seen` and reports the files done.
 fn read_line(line: &str, seen: &Mutex<Seen>, job: &Job) {
     let mut seen = seen.lock().unwrap_or_else(PoisonError::into_inner);
-    let name = if let Some(path) = line.strip_prefix(FILE_MARK) {
-        let path = PathBuf::from(path.trim());
-        let name = path.file_name().map(|name| name.to_string_lossy().into_owned());
-        seen.saved.push(path);
+    let name = if let Some(video) = line.strip_prefix(FILE_MARK) {
+        let Ok(video) = serde_json::from_str::<SavedVideo>(video) else { return };
+        let name = video.filepath.file_name().map(|name| name.to_string_lossy().into_owned());
+        seen.saved.push(video);
         name
     } else if line.contains(SKIPPED_TEXT) {
         seen.skipped += 1;
@@ -193,10 +203,11 @@ pub(super) async fn run(toolbox: &Toolbox, order: PlaylistOrder, job: &Job) -> R
     let kind = if order.preset.audio { "audio" } else { "video" };
     let mut bytes = 0;
     let mut finished = Vec::new();
-    for file in saved.into_iter().filter(|file| file.is_file()) {
-        let (file, media) = finish(toolbox, order.preset, file, job).await?;
+    for SavedVideo { filepath, said } in saved.into_iter().filter(|video| video.filepath.is_file()) {
+        let (file, media) = finish(toolbox, order.preset, filepath, job).await?;
         bytes += size_of(&file).unwrap_or(0);
-        let found = Found { kind, url: &order.url, site: info.site(), user: channel.clone(), transferred: None };
+        let (site, user) = (info.site(), channel.clone());
+        let found = Found { kind, url: &order.url, site, user, transferred: None, said: &said };
         record_file(&order.root, &file, found, media)?;
         finished.push(file);
     }

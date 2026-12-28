@@ -1,6 +1,7 @@
 //! Viewer: a Gallery file large, in the Gallery's place: a picture whole, or a video or audio file in the player
 //! (ADR-0023). ← and → go through the files it can show, Escape or a click beside the file closes it. A file the system
-//! can't show is shown from a copy FFmpeg makes (`scrappy_core::media::shown_copy`).
+//! can't show is shown from a copy FFmpeg makes (`scrappy_core::media::shown_copy`). A blurred file shows only when it's
+//! the one that was opened, or was gone to from one (ADR-0046).
 
 mod player;
 mod view;
@@ -16,6 +17,7 @@ use tokio::sync::oneshot;
 
 use crate::app::{App, View};
 use crate::backend::Services;
+use crate::parts::nsfw;
 
 pub use view::{full_screen, view};
 
@@ -30,6 +32,8 @@ pub struct State {
     /// The file shown, by its path in the library, and the one it was opened on.
     path: String,
     opened: String,
+    /// It was opened on a blurred file, so it goes through those too.
+    all: bool,
     /// Kept from one file to the next while the viewer is open.
     speed: f32,
     shows: Shows,
@@ -106,7 +110,10 @@ fn next(how: Option<Remake>, view: MediaView) -> Option<Remake> {
 
 /// The files the viewer goes through.
 fn shown(s: &App) -> impl Iterator<Item = &GalleryItem> {
-    s.gallery.items.iter().filter(|item| item.view.is_some())
+    let (all, path) = s.viewer.as_ref().map_or((true, ""), |viewer| (viewer.all, &viewer.path));
+    // The file that shows stays one of them when the check finds it NSFW meanwhile.
+    let clear = move |item: &GalleryItem| all || item.path == path || !nsfw::covered(s, item.nsfw);
+    s.gallery.items.iter().filter(move |item| item.view.is_some() && clear(item))
 }
 
 /// The file it shows, with its place among them and how many there are.
@@ -219,6 +226,7 @@ pub fn open(s: &mut App, path: &str) {
     s.viewer = Some(State {
         path: String::new(),
         opened: item.path.clone(),
+        all: nsfw::covered(s, item.nsfw),
         speed: 1.0,
         shows: Shows::Loading { converting: false },
         loading: None,

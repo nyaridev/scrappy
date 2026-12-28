@@ -11,7 +11,7 @@ use scrappy_core::jobs::{JobId, JobPhase, JobProgress, JobResult};
 use scrappy_core::tools::{Tool, ToolSource, ToolStatus};
 
 use crate::app::App;
-use crate::parts::note;
+use crate::parts::{note, nsfw};
 use crate::theme::{color, px, words};
 use crate::{format, reports};
 
@@ -120,6 +120,7 @@ fn follow(s: &mut App, tool: Tool, id: JobId, tx: &mut Tx) {
         }
         // What had no picture for want of FFmpeg may have one now.
         s.pictures.try_again();
+        nsfw::check(s);
         read(s);
     });
 }

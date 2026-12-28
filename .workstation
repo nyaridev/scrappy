@@ -38,7 +38,8 @@
         { "name": "M23 Settings, first-run setup and the update strip natively", "done": true },
         { "name": "M24 Installers and updates, from 1.0.3 on", "done": true },
         { "name": "M25 Tauri and React out: docs, rules, CI", "done": true },
-        { "name": "M26 Measured improvement pass", "done": true }
+        { "name": "M26 Measured improvement pass", "done": true },
+        { "name": "M27 NSFW files blurred or hidden, videos filtered by tag", "done": true }
       ]
     }
   ]

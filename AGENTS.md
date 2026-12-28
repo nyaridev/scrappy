@@ -36,6 +36,7 @@ Rust builds put their intermediate files in the workspace's `_cache/`; the final
 | `crates/scrappy-core/` | All logic, one module per system. No window code |
 | `crates/scrappy/` | The native window on Rune and iro-ui: header, pages, tray, start entry, scenes |
 | `crates/scrappy-host/` | The native-messaging relay the browser starts |
+| `crates/scrappy-nsfw/` | Says how likely a picture is NSFW: the model, the code that runs it, and `pack.py`, which made it from the original (ADR-0046) |
 | `extension/` | The WXT browser extension: a background script, one popup, and the in-page buttons (`entrypoints/buttons.content.ts`, `lib/buttons/`, one file per site in `lib/sites/`); `lib/types/` is generated |
 | `packs/` | Hunt's built-in source packs |
 | `build/` | The icons, the Windows installer, and what the macOS and Linux packages hold |

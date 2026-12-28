@@ -1,6 +1,6 @@
 //! Settings: the app's own settings (the library folder, the look, how downloads run, the player's volume, the Hunt
 //! packs left out of its list, and the preferences: download extras and names, a proxy, each view's starting values,
-//! how strict removing duplicates is, yt-dlp's updates) as JSON in the app config folder (ADR-0004, ADR-0034).
+//! how strict removing duplicates is, what's done with NSFW files, yt-dlp's updates) as JSON in the app config folder (ADR-0004, ADR-0034).
 
 // ── Imports ───────────────────────────────
 use std::fs::{self, File};
@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::dedupe::Strictness;
 use crate::hunt::ImageEngine;
+use crate::library::NsfwOptions;
 use crate::net;
 
 // ── Constants ─────────────────────────────
@@ -60,6 +61,8 @@ pub struct Preferences {
     pub starts: StartValues,
     /// How alike pictures must be when Grab and Hunt remove copies on their own.
     pub duplicates: Strictness,
+    /// What the Gallery and Home do with NSFW files (ADR-0046).
+    pub nsfw: NsfwOptions,
     /// Scrappy's own yt-dlp updates itself at every start.
     pub update_yt_dlp: bool,
     /// Scrappy starts, minimized, when the user signs in to the system (ADR-0036).
@@ -77,6 +80,7 @@ impl Default for Preferences {
             proxy: String::new(),
             starts: StartValues::default(),
             duplicates: Strictness::Strict,
+            nsfw: NsfwOptions::default(),
             update_yt_dlp: true,
             start_with_system: false,
             check_updates: true,

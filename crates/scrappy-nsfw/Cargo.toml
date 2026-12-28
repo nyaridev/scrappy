@@ -1,0 +1,7 @@
+[package]
+name = "scrappy-nsfw"
+description = "Says how likely a picture is NSFW, on this computer, with Marqo's model."
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+license = "MIT AND Apache-2.0"

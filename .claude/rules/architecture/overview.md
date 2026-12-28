@@ -7,9 +7,10 @@ clicks on. Read `docs/adr/README.md` first.
 
 | Module | Owns | May depend on |
 |---|---|---|
-| `crates/scrappy-core/` | every behavior | crates.io crates; never `rune` or `iro-ui` |
+| `crates/scrappy-core/` | every behavior | `scrappy-nsfw`, crates.io crates; never `rune` or `iro-ui` |
 | `crates/scrappy/` | the window, tray, start entry, scenes | `scrappy-core`, `iro-ui`, `rune` |
 | `crates/scrappy-host/` | relaying extension frames to the app | std, a local-socket crate; not `scrappy-core` |
+| `crates/scrappy-nsfw/` | how likely a picture is NSFW, from its pixels | std only |
 | `extension/` | listing a page's media, sending a pick | WXT, React; the app only through native messaging |
 
 ## Where new things go

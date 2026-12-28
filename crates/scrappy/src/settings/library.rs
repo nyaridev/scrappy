@@ -91,7 +91,8 @@ fn confirm(s: &mut App) {
             s.backend.run(
                 move |services| {
                     let (settings, changed) = (services.settings.clone(), services.library_changed.clone());
-                    library::start_move(&services.jobs, settings, &path, services.downloads.busy(), changed)
+                    let (busy, writing) = (services.downloads.busy(), services.nsfw.writing());
+                    library::start_move(&services.jobs, settings, &path, busy, writing, changed)
                 },
                 move |s, started, tx| match started {
                     Ok(id) => {

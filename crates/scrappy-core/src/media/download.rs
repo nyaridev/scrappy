@@ -17,6 +17,7 @@ use super::engine;
 use super::inspect::{self, MediaInfo};
 use super::presets::Preset;
 use super::probe::Info;
+use super::said::Said;
 use crate::jobs::{Job, JobPhase};
 use crate::library::{self, template};
 use crate::tools::{self, Tool, Toolbox};
@@ -71,6 +72,8 @@ pub(super) struct Found<'a> {
     pub user: Option<String>,
     /// Bytes downloaded for it; `None` for its size.
     pub transferred: Option<u64>,
+    /// Whether it's for adults, and its tags.
+    pub said: &'a Said,
 }
 
 /// What a download saved: one file, or a collection's folder and counts.
@@ -418,7 +421,8 @@ pub(super) async fn run(toolbox: &Toolbox, order: Order, job: &Job) -> Result<Sa
 
     let kind = if order.preset.audio && warning.is_none() { "audio" } else { "video" };
     let site = order.site.clone().or_else(|| info.site());
-    let found = Found { kind, url: &order.url, site, user: info.fields().channel, transferred: Some(transferred) };
+    let (user, said) = (info.fields().channel, Said::read(&order.info_json));
+    let found = Found { kind, url: &order.url, site, user, transferred: Some(transferred), said: &said };
     let path = record_file(&order.root, &file, found, media)?;
     tracing::info!("Downloaded a {kind} file");
     Ok(Saved { path: Some(path), files: None, skipped: None, bytes: size_of(&file), types: Vec::new(), warning })
@@ -453,6 +457,12 @@ pub(super) fn size_of(file: &Path) -> Option<u64> {
     fs::metadata(file).ok().map(|meta| meta.len())
 }
 
+/// Keeps what a site says of the file at `path`; only videos keep tags.
+pub(super) fn describe(root: &Path, path: &str, said: &Said) -> Result<(), String> {
+    let tags = if library::kind_of(path) == "video" { said.tags() } else { Vec::new() };
+    library::describe(root, path, said.adults(), &tags)
+}
+
 /// Adds a saved file to the catalog and returns its path relative to the library root.
 pub(super) fn record_file(
     root: &Path,
@@ -474,6 +484,7 @@ pub(super) fn record_file(
         transferred_bytes: found.transferred.unwrap_or(size),
     };
     library::record(root, &record)?;
+    describe(root, &path, found.said)?;
     Ok(path)
 }
 

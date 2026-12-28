@@ -63,10 +63,11 @@ fn land(s: &mut App, read: Result<(Stats, Vec<RecentDownload>), String>, now: f6
 
 fn load(s: &mut App) {
     (s.home.loading, s.home.stale) = (true, false);
+    let nsfw = s.settings.preferences.nsfw;
     s.backend.run(
-        |services| {
+        move |services| {
             let root = services.library()?;
-            Ok((library::stats(&root)?, library::recent(&root, RECENT)?))
+            Ok((library::stats(&root)?, library::recent(&root, RECENT, nsfw)?))
         },
         |s, read, tx| land(s, read, tx.clock()),
     );

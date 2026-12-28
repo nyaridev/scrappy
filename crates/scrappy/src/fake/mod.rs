@@ -5,7 +5,7 @@ mod made_up;
 // ── Imports ───────────────────────────────
 use scrappy_core::app::UpdateStep;
 use scrappy_core::jobs::{JobPhase, JobProgress};
-use scrappy_core::library::{FolderCheck, LibraryStatus, MediaView};
+use scrappy_core::library::{FolderCheck, LibraryStatus, MediaView, NsfwShow};
 use scrappy_core::settings::{Settings, Theme};
 use scrappy_core::tools::Tool;
 
@@ -108,6 +108,14 @@ pub const SCENES: &[Scene] = &[
         *s = library(400);
         crate::gallery::pretend_folder(s, "Videos/example/Workshop");
     }),
+    ("gallery-tag", |s| {
+        *s = library(400);
+        crate::gallery::pretend_tag(s, "cooking");
+    }),
+    ("gallery-shown", |s| {
+        *s = library(400);
+        s.settings.preferences.nsfw.show = NsfwShow::Show;
+    }),
     ("gallery-many", |s| *s = library(50_000)),
     ("gallery-none", |s| *s = library(0)),
     ("gallery-delete", |s| {
@@ -133,7 +141,10 @@ pub const SCENES: &[Scene] = &[
         *s = dark(library(40));
         crate::duplicates::pretend(s, duplicates());
     }),
-    ("settings", |s| *s = settings("Library")),
+    ("settings", |s| {
+        *s = settings("Library");
+        s.nsfw_left = 1240;
+    }),
     ("settings-downloads", |s| {
         *s = settings("Downloads");
         s.settings.preferences.media.subtitles = true;

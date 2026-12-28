@@ -24,6 +24,7 @@ monolith = { version = "2.12.0", default-features = false }
 notify-debouncer-mini = "0.7.0"
 regex = "1.13.1"
 reqwest = { version = "0.13", features = ["socks"] }
+scrappy-nsfw = { path = "../scrappy-nsfw" }
 rusqlite = { version = "0.41.1", features = ["bundled"] }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"

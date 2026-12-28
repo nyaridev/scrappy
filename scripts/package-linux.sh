@@ -21,6 +21,8 @@ for program in scrappy scrappy-host; do
 done
 install -Dm644 "build/linux/$id.desktop" "$deb/usr/share/applications/$id.desktop"
 install -Dm644 build/icon.png "$deb/usr/share/icons/hicolor/512x512/apps/$id.png"
+# The NSFW model inside the program has to come with its license (ADR-0046).
+install -Dm644 crates/scrappy-nsfw/LICENSE-MODEL.txt "$deb/usr/share/doc/scrappy/LICENSE-nsfw-model.txt"
 size=$(du -sk "$deb/usr" | cut -f1)
 sed "s/@VERSION@/$version/; s/@SIZE@/$size/" build/linux/control > "$deb/DEBIAN/control"
 dpkg-deb --root-owner-group --build "$deb" "release/Scrappy_${version}_amd64.deb"

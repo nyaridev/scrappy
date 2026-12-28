@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/scrappy", "crates/scrappy-core", "crates/scrappy-host"]
+members = ["crates/scrappy", "crates/scrappy-core", "crates/scrappy-host", "crates/scrappy-nsfw"]
 exclude = ["_dump"]
 
 [workspace.package]
@@ -28,6 +28,9 @@ opt-level = 1
 [profile.dev.package."*"]
 opt-level = 3
 
+[profile.dev.package.scrappy-nsfw]
+opt-level = 3
+
 # Windows scans a program of this size at every start, so a smaller one opens sooner: "s" takes off a fifth of it and of
 # the time until the window shows, and frames take as long. Full LTO builds for twice as long or more.
 [profile.release]
@@ -35,6 +38,9 @@ opt-level = "s"
 codegen-units = 1
 lto = "thin"
 strip = true
+
+[profile.release.package.scrappy-nsfw]
+opt-level = 3
 
 # What reads pictures stays fast: with "s" the duplicate finder takes nearly twice as long.
 [profile.release.package.image]

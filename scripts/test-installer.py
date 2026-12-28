@@ -12,6 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 NAME = f"ScrappyInstallerTest{os.getpid()}"
 ID = f"com.example.{NAME.lower()}"
+LICENSE = "LICENSE-nsfw-model.txt"
 FOLDER_KEY = rf"Software\nyaridev\{NAME}"
 UNINSTALL_KEY = rf"Software\Microsoft\Windows\CurrentVersion\Uninstall\{NAME}"
 # SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX, which what it starts takes over: a crash opens no window.
@@ -54,6 +55,7 @@ def check(makensis, folder):
             before = [shortcut.read_bytes() for shortcut in shortcuts if shortcut.exists()]
             run(what, f'"{setup}"', "/S", switch, f"/D={home}")
             assert value(UNINSTALL_KEY, "DisplayVersion") == version, f"{what} didn't note its version"
+            assert (home / LICENSE).exists(), f"{what} left out the model's license"
             for shortcut in shortcuts:
                 assert shortcut.exists(), f"{what} made no {shortcut.parent.name} shortcut"
                 # Windows gives the running app the id its Start shortcut has. A pinned one has it since 1.0.3.
@@ -63,6 +65,7 @@ def check(makensis, folder):
         # `_?=` keeps it from going on as a copy of itself, which nothing could wait for.
         run("uninstalling", f'"{home / "uninstall.exe"}"', "/S", f"_?={home}")
         assert not any(shortcut.exists() for shortcut in shortcuts), "uninstalling left a shortcut"
+        assert not (home / LICENSE).exists(), "uninstalling left the model's license"
         assert value(UNINSTALL_KEY, "DisplayVersion") is None, "uninstalling left its entry"
     finally:
         for key in (UNINSTALL_KEY, FOLDER_KEY):

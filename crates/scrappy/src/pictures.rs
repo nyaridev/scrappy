@@ -34,6 +34,8 @@ const TOGETHER: f64 = 0.03;
 pub enum Source {
     /// A library file, by its path in the library.
     File(String),
+    /// The same, blurred: it shows only that something is there.
+    Blurred(String),
     /// A listed video, by its link.
     Entry(String),
     Find(String, FindKind),
@@ -76,11 +78,20 @@ pub struct Pictures {
 }
 
 // ── Private helpers ───────────────────────
+impl Source {
+    fn in_library(&self) -> bool {
+        matches!(self, Source::File(_) | Source::Blurred(_))
+    }
+}
+
 async fn find(services: &Services, source: Source) -> Option<Found> {
     let link = match source {
         Source::File(path) => {
             let found = services.thumbnails.of_file(&services.library().ok()?, &path).await;
             return found.ok().flatten().map(Found::File);
+        }
+        Source::Blurred(path) => {
+            return services.thumbnails.blurred(&services.library().ok()?, &path).await.map(Found::Bytes);
         }
         Source::Entry(url) => services.downloads.probes().preview(&url).await,
         Source::Find(url, kind) => grab::thumbnail(&services.thumbnails, &url, kind).await,
@@ -108,6 +119,11 @@ fn made_up(images: &ImageCache, source: &Source) -> Picture {
     // One in eight has none.
     if r % 8 == 0 {
         return Picture::None;
+    }
+    if matches!(source, Source::Blurred(_)) {
+        let image = images.rgba(16, 9, [r / 2 + 60, g / 2 + 60, b / 2 + 60, 255].repeat(16 * 9));
+        let _ = image.wait();
+        return Picture::Ready(image);
     }
     let shade = |from: u8, x: u32, y: u32| (u32::from(from) / 2 + 40 + x / 2 + y / 3).min(255) as u8;
     let pixels = (0..SIZE.1).flat_map(|y| (0..SIZE.0).map(move |x| (x, y)));
@@ -155,6 +171,11 @@ impl Pictures {
         picture
     }
 
+    #[cfg(test)]
+    pub fn asked_for(&self, source: &Source) -> bool {
+        self.slots.borrow().contains_key(source)
+    }
+
     /// Where pictures are decoded, for what shows one large.
     pub fn images(&self) -> Arc<ImageCache> {
         self.images.clone()
@@ -162,7 +183,7 @@ impl Pictures {
 
     /// Forgets the library's files: they're another library's from now on.
     pub fn forget_files(&mut self) {
-        let file = |source: &Source| matches!(source, Source::File(_));
+        let file = |source: &Source| source.in_library();
         self.waiting.get_mut().retain(|source| !file(source));
         self.slots.get_mut().retain(|source, _| !file(source));
         self.library += 1;
@@ -192,7 +213,7 @@ impl Pictures {
     fn land(&mut self, source: Source, library: u32, image: Option<Image>, tx: &mut Tx) {
         self.loading.set(self.loading.get() - 1);
         self.load();
-        let old = library != self.library && matches!(source, Source::File(_));
+        let old = library != self.library && source.in_library();
         let slots = self.slots.get_mut();
         if let Some(slot) = slots.get_mut(&source).filter(|_| !old) {
             slot.picture = image.map_or(Picture::None, Picture::Ready);

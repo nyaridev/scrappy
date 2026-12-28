@@ -76,6 +76,8 @@ pub fn stats() -> Stats {
     }
 }
 
+const TAGS: [&str; 7] = ["music", "travel", "cooking", "how-to & style", "cats", "trains", "film & animation"];
+
 pub fn recent() -> Vec<RecentDownload> {
     let kinds = ["video", "social", "image", "audio", "video", "file", "image", "site"];
     let files = TITLES.iter().zip(kinds).enumerate();
@@ -86,6 +88,7 @@ pub fn recent() -> Vec<RecentDownload> {
         site: Some("example.com".into()),
         bytes: 48_300_000 + i as u64 * 9_100_000,
         downloaded_at: format::now() - i as i64 * 40_000,
+        nsfw: i == 2,
     };
     files.map(file).collect()
 }
@@ -262,7 +265,7 @@ pub fn hunt_status() -> HuntStatus {
     HuntStatus { sources, removing: false, removed: None }
 }
 
-/// A library of `count` files and its folders.
+/// A library of `count` files and its folders: videos have tags, and every ninth file is NSFW.
 pub fn gallery(count: u32) -> (Vec<GalleryItem>, Vec<GalleryFolder>) {
     let item = |i: u32| {
         let title = TITLES[(i % 8) as usize];
@@ -283,6 +286,8 @@ pub fn gallery(count: u32) -> (Vec<GalleryItem>, Vec<GalleryFolder>) {
             duration: (i % 5 < 2 || i % 5 == 4).then(|| f64::from(40 + i % 3_000)),
             downloaded_at: format::now() - i64::from(i) * 900,
             view,
+            tags: if i % 5 < 2 { vec![TAGS[(i % 7) as usize].into(), "workshop".into()] } else { Vec::new() },
+            nsfw: i % 9 == 7,
         }
     };
     let folder = |(path, share): (&str, u32)| GalleryFolder { path: path.into(), files: count * share / 5 };

@@ -1,10 +1,11 @@
-//! Settings: tabs of cards (ADR-0034): Library, Downloads (how they run, the proxy, what they save), Tools, Browser (the
+//! Settings: tabs of cards (ADR-0034): Library (its folder, NSFW files), Downloads (how they run, the proxy, what they save), Tools, Browser (the
 //! sign-ins and the extension), Views (what Grab, Scrape and Hunt start with) and App (the look, updates, the tray).
 
 mod about;
 mod browser;
 mod downloads;
 mod library;
+mod nsfw;
 mod starts;
 
 // ── Imports ───────────────────────────────
@@ -111,7 +112,7 @@ pub fn view(s: &App, look: &Rc<Look>, layer: &mut Vec<El>) -> El {
     });
     let mut parts = vec![tabs.build(&**look, layer).w_full()];
     match s.preferences.tab {
-        "Library" => parts.push(library::view(s, look, layer)),
+        "Library" => parts.extend([library::view(s, look, layer), nsfw::view(s, look)]),
         "Downloads" => parts.extend(downloads::view(s, look, layer)),
         "Tools" => parts.push(tools_tab(s, look)),
         "Browser" => parts.extend(browser::view(s, look)),
