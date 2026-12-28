@@ -41,7 +41,8 @@ One process: the window calls `scrappy-core` directly (ADR-0044). It doesn't dec
 - Read `cx.window_size()` in no view: it lays everything out at each step of a resize. `s.room` has the size.
 - Every control has a label, works from the keyboard and never relies on color alone. The window buttons stay out of the
   Tab order. When a focused control goes away Rune focuses its neighbour, so a view that replaces another says where the
-  keyboard goes.
+  keyboard goes. A button that turns itself off does too. Change a field's text with `replace_text`: a new `TextEdit`
+  loses the focus.
 - Rows and tiles the user acts on have a right-click menu with the same actions as their buttons (`parts/menu.rs`,
   `parts/files.rs`); text has the app's own (`shell/text_menu.rs`).
 - Every page works from 820 × 560 up to a wide screen, light and dark.

@@ -56,7 +56,11 @@ fn commit(s: &mut App, key: &'static str, keep: fn(&mut Preferences, &str)) {
 pub fn follow(s: &mut App, key: &'static str, saved: &str) {
     match s.typed.0.get_mut(key) {
         Some(typed) if typed.saved == saved => {}
-        _ => {
+        Some(typed) => {
+            typed.edit.replace_text(saved);
+            (typed.saved, typed.error) = (saved.into(), None);
+        }
+        None => {
             let typed = Typed { edit: TextEdit::new(saved), saved: saved.into(), error: None };
             s.typed.0.insert(key, typed);
         }

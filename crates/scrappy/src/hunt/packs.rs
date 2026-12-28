@@ -4,7 +4,7 @@
 //! as the user's (ADR-0020, ADR-0028).
 
 // ── Imports ───────────────────────────────
-use iro_ui::rune::{El, TextEdit, col, row};
+use iro_ui::rune::{El, TextEdit, Tx, col, row};
 use iro_ui::style::Look;
 use iro_ui::{BannerTone, Button, Dialog, IconButton, IconSize, Switch, SwitchSize, TextField, Variant, Within, icons};
 use scrappy_core::hunt::{self, Pack, Packs};
@@ -73,7 +73,7 @@ impl State {
         if !self.sites.contains(&site) {
             self.sites.push(site);
         }
-        self.typed = TextEdit::new("");
+        self.typed.replace_text("");
     }
 }
 
@@ -212,7 +212,11 @@ fn body(s: &App, look: &impl Within, editor: &State, layer: &mut Vec<El>) -> El 
     });
     let typed = fields::on_enter(typed.build(look), |s| with(s, State::add_typed));
     let add = Button::new("Add").key("add-site").icon(&icons::PLUS).disabled(editor.typed.text.trim().is_empty());
-    let add = add.on_press(|s: &mut App| with(s, State::add_typed));
+    let add = add.on_press(|s: &mut App, tx: &mut Tx| {
+        with(s, State::add_typed);
+        // The button is off without a text, and would hand the focus to the next one: Cancel.
+        tx.focus("pack-site", tx.by_keys());
+    });
 
     col()
         .w_full()

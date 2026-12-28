@@ -62,3 +62,17 @@ fn the_first_run_screen_shows_until_there_is_a_library() {
     rt.frame(0.5);
     assert!(rt.find("create-library").is_none());
 }
+
+#[test]
+fn a_typed_setting_keeps_the_focus_once_saved() {
+    let mut rt = window(|s| pretend(s, "Downloads"));
+    rt.focus_by_role("textbox", "Proxy");
+    rt.frame(0.1);
+    let proxy = fake::focused(&mut rt);
+    assert!(proxy.is_some());
+    rt.update(|s, _| typed::follow(s, downloads::PROXY, "http://127.0.0.1:8080"));
+    rt.frame(0.2);
+    rt.frame(0.3);
+    assert_eq!(typed::text(&rt.state, downloads::PROXY), Some("http://127.0.0.1:8080"));
+    assert_eq!(fake::focused(&mut rt), proxy);
+}

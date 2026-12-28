@@ -269,6 +269,19 @@ fn weigh(s: &mut App) {
     );
 }
 
+/// The download of the check `round` is on its way: the page is ready for another link.
+fn begun(s: &mut App, round: u32) {
+    // Another link may be there by now.
+    if s.download.typed() == s.download.checked {
+        s.download.link.replace_text("");
+    }
+    if s.download.round == round {
+        // One started while listing doesn't need the rest of the list (ADR-0030).
+        clear(s);
+    }
+    downloads::changed(s);
+}
+
 /// Downloads what's picked.
 fn start(s: &mut App) {
     let (Some(probe), Some(preset)) = (&s.download.probe, preset(s)) else { return };
@@ -293,17 +306,7 @@ fn start(s: &mut App) {
         move |s, started, _| {
             s.download.starting = false;
             match started {
-                Ok(_) => {
-                    // Another link may be there by now.
-                    if s.download.typed() == s.download.checked {
-                        s.download.link = TextEdit::new("");
-                    }
-                    if s.download.round == round {
-                        // One started while listing doesn't need the rest of the list (ADR-0030).
-                        clear(s);
-                    }
-                    downloads::changed(s);
-                }
+                Ok(_) => begun(s, round),
                 Err(why) => s.download.error = Some(why),
             }
         },

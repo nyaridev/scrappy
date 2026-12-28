@@ -100,24 +100,18 @@ mod tests {
         }
     }
 
-    fn focused(rt: &mut Runtime<App>) -> Option<String> {
-        let mut key = None;
-        rt.update(|_, tx| key = tx.focused().map(str::to_string));
-        key
-    }
-
     /// Where the focus is after the menu of the control `on` opened from the keyboard and closed with Escape.
     fn after_the_menu(rt: &mut Runtime<App>, on: &str) -> Option<String> {
         rt.update(|_, tx| tx.focus(on, true));
         turn(rt);
-        assert_eq!(focused(rt).as_deref(), Some(on), "it takes the focus");
+        assert_eq!(fake::focused(rt).as_deref(), Some(on), "it takes the focus");
         rt.key(KeyEvent::from(Key::ContextMenu));
         turn(rt);
         assert!(rt.state.menu.is_some(), "{on} has a menu");
         rt.key(KeyEvent::from(Key::Escape));
         turn(rt);
         assert!(rt.state.menu.is_none());
-        focused(rt)
+        fake::focused(rt)
     }
 
     #[test]

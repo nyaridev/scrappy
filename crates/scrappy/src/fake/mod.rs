@@ -283,3 +283,11 @@ pub fn app() -> App {
     made_up::progress().into_iter().for_each(|progress| s.reports.pretend(progress));
     s
 }
+
+/// The key of what has the keyboard's focus.
+#[cfg(test)]
+pub fn focused(rt: &mut iro_ui::rune::Runtime<App>) -> Option<String> {
+    let mut key = None;
+    rt.update(|_, tx| key = tx.focused().map(str::to_string));
+    key
+}

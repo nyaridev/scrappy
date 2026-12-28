@@ -64,3 +64,17 @@ fn enter_checks_a_changed_link_and_downloads_a_checked_one() {
     assert!(rt.state.download.running && !rt.state.download.starting);
     assert_eq!(rt.state.download.checked, "https://example.com/other");
 }
+
+#[test]
+fn the_link_keeps_the_focus_once_its_download_started() {
+    let mut rt = page(fake::video());
+    rt.focus_by_role("textbox", "Link");
+    rt.frame(0.1);
+    let link = fake::focused(&mut rt);
+    let round = rt.state.download.round;
+    rt.update(move |s, _| begun(s, round));
+    rt.frame(0.2);
+    rt.frame(0.3);
+    assert_eq!(rt.state.download.typed(), "");
+    assert_eq!(fake::focused(&mut rt), link, "the next link can be typed at once");
+}

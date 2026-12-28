@@ -1,6 +1,6 @@
 //! The Hunt page, run without a window.
 
-use iro_ui::rune::{Env, Runtime};
+use iro_ui::rune::{Env, Key, KeyEvent, Mods, Runtime};
 
 use super::*;
 use crate::app::View;
@@ -60,4 +60,38 @@ fn the_packs_dialog_edits_a_copy() {
     rt.click("cancel-pack");
     assert!(rt.state.hunt.editor.is_none());
     assert_eq!(setup(&rt.state).unwrap().pack.sites.len(), 4, "nothing was saved");
+}
+
+/// Types a site into the dialog and adds it with `add`, twice, then presses Enter once more.
+fn add_two(add: impl Fn(&mut Runtime<App>)) {
+    let mut rt = page();
+    let press = |rt: &mut Runtime<App>, key| {
+        rt.key(KeyEvent { key, mods: Mods::default() });
+        rt.frame(0.1);
+        rt.frame(0.2);
+    };
+    rt.click("edit-packs");
+    rt.frame(0.1);
+    rt.focus_by_role("textbox", "Add a site");
+    rt.frame(0.1);
+    for site in ["a.example", "b.example"] {
+        site.chars().for_each(|letter| press(&mut rt, Key::Text(letter.to_string())));
+        add(&mut rt);
+        rt.frame(0.1);
+        rt.frame(0.2);
+    }
+    press(&mut rt, Key::Enter);
+    let shown = |site| rt.find(&format!("pack-{site}")).is_some();
+    assert!(rt.state.hunt.editor.is_some(), "Enter closed the dialog with its changes");
+    assert!(shown("a.example") && shown("b.example"), "both are added");
+}
+
+#[test]
+fn sites_are_added_one_after_another_with_enter() {
+    add_two(|rt| rt.key(KeyEvent { key: Key::Enter, mods: Mods::default() }));
+}
+
+#[test]
+fn sites_are_added_one_after_another_with_the_button() {
+    add_two(|rt| rt.click("add-site"));
 }
