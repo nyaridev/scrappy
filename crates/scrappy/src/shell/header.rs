@@ -76,7 +76,8 @@ fn brand(s: &App, look: &Look) -> El {
     let name = row()
         .gap(px(look, "--iro-space-2"))
         .items_center()
-        .child(icon(&MARK, px(look, "--iro-space-5")).color(color(look, "--iro-fg")))
+        // PrepKit's and Workstation's are this size too.
+        .child(icon(&MARK, px(look, "--iro-space-4")).color(color(look, "--iro-fg")))
         .child(text("Scrappy").font(font).color(color(look, "--iro-fg")));
     // There's no Home to open during setup.
     if !s.ready() {
