@@ -3,9 +3,12 @@
 //! how strict removing duplicates is, yt-dlp's updates) as JSON in the app config folder (ADR-0004, ADR-0034).
 
 // ── Imports ───────────────────────────────
-use std::fs;
+use std::fs::{self, File};
+use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
+use std::thread;
+use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
@@ -18,6 +21,9 @@ const FILE: &str = "settings.json";
 const TEMP_FILE: &str = "settings.json.tmp";
 /// Where an unreadable settings file goes, so starting over never destroys it.
 const BROKEN_FILE: &str = "settings.broken.json";
+/// How often a file that's there but can't be read is tried again, and how long after.
+const RETRIES: usize = 10;
+const RETRY: Duration = Duration::from_millis(50);
 /// The most downloads at once the setting allows (ADR-0017).
 const MOST_AT_ONCE: u32 = 20;
 /// The highest speed limit the setting takes, in MB/s: above any real connection.
@@ -232,10 +238,17 @@ pub struct Store {
 // ── Private helpers ───────────────────────
 fn read(dir: &Path) -> Settings {
     let path = dir.join(FILE);
-    let Ok(text) = fs::read_to_string(&path) else {
-        return Settings::default();
+    let mut tries = 0..RETRIES;
+    let text = loop {
+        match fs::read_to_string(&path) {
+            Err(error) if error.kind() == ErrorKind::NotFound => return Settings::default(),
+            // Another program holds it for a moment: starting from defaults would lose the library folder.
+            Err(error) if error.kind() != ErrorKind::InvalidData && tries.next().is_some() => thread::sleep(RETRY),
+            read => break read.map_err(|error| error.to_string()),
+        }
     };
-    let mut settings: Settings = serde_json::from_str(&text).unwrap_or_else(|error| {
+    let parsed = text.and_then(|text| serde_json::from_str(&text).map_err(|error| error.to_string()));
+    let mut settings: Settings = parsed.unwrap_or_else(|error| {
         tracing::warn!("Settings file unreadable ({error}); starting from defaults, old file kept as {BROKEN_FILE}");
         if let Err(error) = fs::rename(&path, dir.join(BROKEN_FILE)) {
             tracing::warn!("Couldn't keep the unreadable settings file: {error}");
@@ -253,8 +266,15 @@ fn read(dir: &Path) -> Settings {
 fn write(dir: &Path, settings: &Settings) -> Result<(), String> {
     let text = serde_json::to_string_pretty(settings).map_err(|e| format!("Can't save the settings: {e}"))?;
     fs::create_dir_all(dir).map_err(|e| format!("Can't create the settings folder: {e}"))?;
-    fs::write(dir.join(TEMP_FILE), text).map_err(|e| format!("Can't save the settings: {e}"))?;
-    fs::rename(dir.join(TEMP_FILE), dir.join(FILE)).map_err(|e| format!("Can't save the settings: {e}"))
+    let save = || {
+        let mut file = File::create(dir.join(TEMP_FILE))?;
+        file.write_all(text.as_bytes())?;
+        // On the disk before it takes the old one's place, or a power cut could leave an empty file there.
+        file.sync_all()?;
+        drop(file);
+        fs::rename(dir.join(TEMP_FILE), dir.join(FILE))
+    };
+    save().map_err(|e| format!("Can't save the settings: {e}"))
 }
 
 /// yt-dlp's language list, or `None` when it holds anything but letters, digits, `-`, `_`, `.`, `*` and commas.
@@ -391,6 +411,16 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let settings = Store::load(dir.path()).get();
         assert_eq!(settings, Settings::default());
+    }
+
+    #[test]
+    fn a_file_that_cant_be_read_is_kept_aside() {
+        let dir = tempfile::tempdir().unwrap();
+        // Not text: a disk error or another program did this.
+        fs::write(dir.path().join(FILE), [0xff, 0xfe, 0x00]).unwrap();
+        let store = Store::load(dir.path());
+        store.set_look(Look::default()).unwrap();
+        assert_eq!(fs::read(dir.path().join(BROKEN_FILE)).unwrap(), [0xff, 0xfe, 0x00]);
     }
 
     #[test]

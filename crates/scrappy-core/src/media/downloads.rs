@@ -20,7 +20,7 @@ use super::playlist::{self, PlaylistOrder};
 use super::presets::{self, Preset};
 use super::probe;
 use super::probes::{Probed, Probes, classify};
-use crate::jobs::{Job, JobId, Jobs, Queue};
+use crate::jobs::{Job, JobId, Jobs, Queue, to_its_end};
 use crate::library::template::{self, Fields};
 use crate::settings::DownloadLimits;
 use crate::tools::Toolbox;
@@ -537,7 +537,7 @@ impl Downloads {
             let id = job.id();
             downloads.update(id, |entry| entry.state = DownloadState::Running);
             let cancel = job.clone();
-            let result = work(job).await;
+            let result = to_its_end(work(job)).await;
             downloads.update(id, |entry| match &result {
                 _ if cancel.cancelled() => entry.state = DownloadState::Cancelled,
                 Ok(saved) => {

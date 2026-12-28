@@ -58,3 +58,20 @@ fn a_library_of_many_folders_draws_only_those_in_view() {
     }
     assert!(rt.find("folder-Videos").is_some() && rt.find("folder-Social/user_0010").is_none());
 }
+
+#[test]
+fn the_wheel_scrolls_the_tiles() {
+    let mut rt = page(20_000);
+    let down = |rt: &Runtime<App>| rt.state.scrolled.borrow().get(&View::Gallery).copied().unwrap_or(0.0);
+    let mut before = 0.0;
+    for turn in 1..=10 {
+        rt.wheel(700.0, 450.0, -100.0);
+        for _ in 0..30 {
+            rt.frame(1.0 / 60.0);
+            rt.update(|s, tx| _ = crate::app::poll(s, tx.clock(), tx));
+        }
+        let now = down(&rt);
+        assert!(now > before + 50.0, "turn {turn} went from {before} to {now}");
+        before = now;
+    }
+}

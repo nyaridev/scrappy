@@ -98,6 +98,17 @@ pub struct Job {
     last_report: Arc<Mutex<Option<Instant>>>,
 }
 
+// ── Private helpers ───────────────────────
+/// Runs `work` on a task of its own, so one that crashes (a file no reader expects) ends as an error like any other.
+pub(crate) async fn to_its_end<T: Send + 'static>(
+    work: impl Future<Output = Result<T, String>> + Send + 'static,
+) -> Result<T, String> {
+    tokio::spawn(work).await.unwrap_or_else(|error| {
+        tracing::error!("A job crashed: {error}");
+        Err("An error in Scrappy stopped it.".into())
+    })
+}
+
 // ── Public API ────────────────────────────
 impl Jobs {
     /// No jobs yet; reports go to `report`.
@@ -127,7 +138,7 @@ impl Jobs {
             started: Instant::now(),
             last_report: Arc::new(Mutex::new(None)),
         };
-        let future = work(job);
+        let future = to_its_end(work(job));
         let jobs = self.clone();
         tokio::spawn(async move {
             let outcome = future.await;
@@ -255,6 +266,16 @@ mod tests {
         let events = Arc::new(Mutex::new(Vec::new()));
         let sink = events.clone();
         (events, Arc::new(move |event| sink.lock().unwrap().push(event)))
+    }
+
+    #[tokio::test]
+    async fn a_job_that_crashes_ends_as_failed() {
+        let (events, report) = recorder();
+        let jobs = Jobs::new(report);
+        let id = jobs.start(|_| async { panic!("a picture nobody can read") });
+        let result = tokio::time::timeout(Duration::from_secs(5), finished(&events)).await.expect("it ends");
+        assert!(matches!(result, JobResult::Failed { .. }));
+        assert!(!jobs.cancel(id), "it doesn't count as running");
     }
 
     async fn finished(events: &Mutex<Vec<JobEvent>>) -> JobResult {
