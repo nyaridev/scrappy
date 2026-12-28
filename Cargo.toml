@@ -28,7 +28,50 @@ opt-level = 1
 [profile.dev.package."*"]
 opt-level = 3
 
+# Windows scans a program of this size at every start, so a smaller one opens sooner: "s" takes off a fifth of it and of
+# the time until the window shows, and frames take as long. Full LTO builds for twice as long or more.
 [profile.release]
+opt-level = "s"
 codegen-units = 1
 lto = "thin"
 strip = true
+
+# What reads pictures stays fast: with "s" the duplicate finder takes nearly twice as long.
+[profile.release.package.image]
+opt-level = 3
+
+[profile.release.package.image_hasher]
+opt-level = 3
+
+[profile.release.package.image-webp]
+opt-level = 3
+
+[profile.release.package.zune-core]
+opt-level = 3
+
+[profile.release.package.zune-jpeg]
+opt-level = 3
+
+[profile.release.package.png]
+opt-level = 3
+
+[profile.release.package.fdeflate]
+opt-level = 3
+
+[profile.release.package.miniz_oxide]
+opt-level = 3
+
+[profile.release.package.rune-codecs]
+opt-level = 3
+
+[profile.release.package.rune-deflate]
+opt-level = 3
+
+[profile.release.package.rune-image]
+opt-level = 3
+
+[profile.release.package.rune-jpeg]
+opt-level = 3
+
+[profile.release.package.rune-webp]
+opt-level = 3
