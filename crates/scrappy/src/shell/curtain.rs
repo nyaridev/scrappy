@@ -246,6 +246,7 @@ mod tests {
     }
 
     /// Polls as the window does, `for_seconds` long.
+    #[cfg(windows)]
     fn wait(rt: &mut Runtime<App>, from: f64, for_seconds: f64) {
         for i in 0..=(for_seconds * 60.0) as usize {
             rt.update(|s, tx| _ = poll(s, from + i as f64 / 60.0, tx));

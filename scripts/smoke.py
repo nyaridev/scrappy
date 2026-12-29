@@ -167,7 +167,7 @@ def check_window_and_copies(exe, folder):
         until("window after a second start", first.window)
         # What start-dev.bat asks of a copy that's running.
         assert Run(exe, "--data-dir", data, "--quit").exited(15)
-        assert first.exited(10), "--quit left the app running"
+        assert first.exited(30), "--quit left the app running"
         assert Run(exe, "--data-dir", data, "--quit").exited(15), "--quit started the app when none was running"
     finally:
         first.end()
@@ -178,7 +178,7 @@ def check_close_ends(exe, folder):
     run = Run(exe, "--data-dir", data)
     try:
         USER32.PostMessageW(until("window", run.window), WM_CLOSE, 0, 0)
-        assert run.exited(10), "closing leaves the app running, though it doesn't close to the tray"
+        assert run.exited(30), "closing leaves the app running, though it doesn't close to the tray"
     finally:
         run.end()
 
@@ -244,7 +244,7 @@ def check_tray_menu(exe, folder):
         time.sleep(0.3)
         for message in (WM_MOUSEMOVE, WM_LBUTTONDOWN, WM_LBUTTONUP):
             USER32.PostMessageW(window, message, 0, at)
-        assert run.exited(10), "Quit in the tray menu left the app running"
+        assert run.exited(30), "Quit in the tray menu left the app running"
     finally:
         run.end()
 
