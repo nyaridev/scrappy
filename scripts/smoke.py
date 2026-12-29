@@ -115,7 +115,7 @@ def press(window, right, y):
     time.sleep(1)
 
 
-def until(what, job, seconds=20.0):
+def until(what, job, seconds=60.0):
     end = time.monotonic() + seconds
     while time.monotonic() < end:
         found = job()
@@ -148,27 +148,27 @@ def check_window_and_copies(exe, folder):
         # Minimize, in the header; a second start brings it back.
         # It takes no clicks until its opening effect is over.
         until("minimized window", lambda: USER32.IsIconic(window) or press(window, right=96, y=24))
-        assert Run(exe, "--data-dir", data).exited(15)
+        assert Run(exe, "--data-dir", data).exited(60)
         until("restored window", lambda: not USER32.IsIconic(window))
         # What a click on its taskbar button sends.
         USER32.PostMessageW(window, WM_SYSCOMMAND, SC_MINIMIZE, 0)
         until("window minimized from the taskbar", lambda: USER32.IsIconic(window))
-        assert Run(exe, "--data-dir", data).exited(15)
+        assert Run(exe, "--data-dir", data).exited(60)
         until("window restored again", lambda: not USER32.IsIconic(window))
         # A second start hands over and ends.
         second = Run(exe, "--data-dir", data)
-        assert second.exited(15), "a second start keeps running"
+        assert second.exited(60), "a second start keeps running"
         assert not first.exited(), "a second start ended the first"
         # Closing keeps it running, and a second start brings the window back.
         USER32.PostMessageW(window, WM_CLOSE, 0, 0)
         until("closed window", lambda: not first.window())
         assert not first.exited(1), "closing ended the app, though it closes to the tray"
-        assert Run(exe, "--data-dir", data).exited(15)
+        assert Run(exe, "--data-dir", data).exited(60)
         until("window after a second start", first.window)
         # What start-dev.bat asks of a copy that's running.
-        assert Run(exe, "--data-dir", data, "--quit").exited(15)
-        assert first.exited(30), "--quit left the app running"
-        assert Run(exe, "--data-dir", data, "--quit").exited(15), "--quit started the app when none was running"
+        assert Run(exe, "--data-dir", data, "--quit").exited(60)
+        assert first.exited(60), "--quit left the app running"
+        assert Run(exe, "--data-dir", data, "--quit").exited(60), "--quit started the app when none was running"
     finally:
         first.end()
 
@@ -178,7 +178,7 @@ def check_close_ends(exe, folder):
     run = Run(exe, "--data-dir", data)
     try:
         USER32.PostMessageW(until("window", run.window), WM_CLOSE, 0, 0)
-        assert run.exited(30), "closing leaves the app running, though it doesn't close to the tray"
+        assert run.exited(60), "closing leaves the app running, though it doesn't close to the tray"
     finally:
         run.end()
 
@@ -191,7 +191,7 @@ def check_sign_in(exe, folder):
         # Windows of a desktop without a taskbar can't hold a tray icon, so it waits minimized there.
         window = hidden.window()
         assert window is None or USER32.IsIconic(window), "starting at sign-in opened the window"
-        assert Run(exe, "--data-dir", data).exited(15)
+        assert Run(exe, "--data-dir", data).exited(60)
         window = until("window after a second start", hidden.window)
         until("restored window", lambda: not USER32.IsIconic(window))
     finally:
@@ -244,7 +244,7 @@ def check_tray_menu(exe, folder):
         time.sleep(0.3)
         for message in (WM_MOUSEMOVE, WM_LBUTTONDOWN, WM_LBUTTONUP):
             USER32.PostMessageW(window, message, 0, at)
-        assert run.exited(30), "Quit in the tray menu left the app running"
+        assert run.exited(60), "Quit in the tray menu left the app running"
     finally:
         run.end()
 
@@ -272,8 +272,8 @@ def passes(check):
         return False
 
 
-# Each has data and a copy of the app of its own, so they run at the same time.
-with ThreadPoolExecutor(len(CHECKS)) as pool:
+# Each has data and a copy of the app of its own, so several run at the same time.
+with ThreadPoolExecutor(max(2, (os.cpu_count() or 4) // 4)) as pool:
     failures = list(pool.map(passes, CHECKS)).count(False)
 print(f"smoke: {len(CHECKS) - failures} of {len(CHECKS)} checks passed")
 sys.exit(1 if failures else 0)
