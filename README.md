@@ -38,8 +38,8 @@ Scrappy downloads yt-dlp, Deno, gallery-dl and ffmpeg itself and keeps them up t
 ## Extension
 
 For Chrome, Brave, Edge and Firefox. It adds a Download button beside YouTube's, SoundCloud's, X's and Twitch clips'
-own buttons, and over any other page's video, which sends it to the app; Scrappy downloads it with the start preset and
-quality from Settings. Its popup lists a page's videos and images to pick from.
+own buttons, and over any other video, also in embedded players, which sends it to the app; Scrappy downloads it with
+the start preset and quality from Settings. Its popup lists a page's videos and images to pick from.
 
 ```bash
 pnpm -C extension build

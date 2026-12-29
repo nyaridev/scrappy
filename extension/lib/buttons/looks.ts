@@ -5,7 +5,7 @@
 
 // ── Types ─────────────────────────────────
 /** Which site's buttons it copies; `overlay` floats over a video. */
-export type Look = "youtube" | "soundcloud" | "x" | "twitch" | "overlay";
+export type Look = "youtube" | "shorts" | "soundcloud" | "x" | "clip" | "overlay";
 
 // ── Constants ─────────────────────────────
 /** Shared by every look: a reset, the icon, the spinner and the tip that shows a state's reason. */
@@ -37,12 +37,25 @@ const TIP = {
   dark: ":host { --tip: rgb(32 32 32); --tip-line: rgb(54 54 54); --tip-ink: rgb(237 237 237); }",
 };
 
+/** A round button with its word under it, in a column of them beside a video. */
+const column = (size: number, icon: number) => `
+  button { flex-direction: column; gap: 4px; width: ${size}px; font: 400 12px/18px Roboto, Inter, Arial, sans-serif;
+    color: var(--ink); }
+  svg { box-sizing: border-box; width: ${size}px; height: ${size}px; padding: ${(size - icon) / 2}px; border-radius: 50%;
+    background: var(--fill); }
+  button:hover svg { background: var(--hover); }`;
+
 const LOOKS: Record<Look, { light: string; dark: string; shape: string }> = {
   youtube: {
     shape: `:host { margin-left: 8px; }
       button { height: 36px; padding: 0 16px 0 12px; border-radius: 18px; font: 500 14px Roboto, Arial, sans-serif;
         background: var(--fill); color: var(--ink); }
       button:hover { background: var(--hover); }`,
+    light: ":host { --fill: rgb(0 0 0 / 0.05); --hover: rgb(0 0 0 / 0.1); --ink: rgb(15 15 15); }",
+    dark: ":host { --fill: rgb(255 255 255 / 0.1); --hover: rgb(255 255 255 / 0.2); --ink: rgb(241 241 241); }",
+  },
+  shorts: {
+    shape: `:host { margin-top: 12px; } ${column(48, 24)}`,
     light: ":host { --fill: rgb(0 0 0 / 0.05); --hover: rgb(0 0 0 / 0.1); --ink: rgb(15 15 15); }",
     dark: ":host { --fill: rgb(255 255 255 / 0.1); --hover: rgb(255 255 255 / 0.2); --ink: rgb(241 241 241); }",
   },
@@ -63,11 +76,8 @@ const LOOKS: Record<Look, { light: string; dark: string; shape: string }> = {
     light: ":host { --ink: rgb(83 100 113); }",
     dark: ":host { --ink: rgb(113 118 123); }",
   },
-  twitch: {
-    shape: `:host { margin-left: 10px; }
-      button { height: 32px; padding: 0 12px 0 10px; border-radius: 9000px;
-        font: 600 14px Inter, Roobert, "Helvetica Neue", Arial, sans-serif; background: var(--fill); color: var(--ink); }
-      button:hover { background: var(--hover); }`,
+  clip: {
+    shape: column(40, 20),
     light: ":host { --fill: rgb(0 0 0 / 0.05); --hover: rgb(0 0 0 / 0.1); --ink: rgb(14 14 16); }",
     dark: ":host { --fill: rgb(83 83 95 / 0.38); --hover: rgb(83 83 95 / 0.55); --ink: rgb(239 239 241); }",
   },

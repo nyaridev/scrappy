@@ -8,7 +8,7 @@ paths:
 
 The extension is a quick-send popup: it shows the page as the app reads it (the video, when a site reader knows the
 page), lists its videos and images, and sends the one the user picks to the app, or hands the whole page to the app's
-Grab view ("Grab all"). A content script adds Download buttons to pages (ADR-0035). The app does all the work
+Grab view ("Grab all"). A content script adds Download buttons to pages (ADR-0035, ADR-0049). The app does all the work
 (ADR-0006, ADR-0042).
 
 - No downloading, settings, history or storage in the extension. If a feature needs one of those, it belongs in the app.
@@ -37,8 +37,11 @@ Grab view ("Grab all"). A content script adds Download buttons to pages (ADR-003
   (`sizeGuess` in `lib/media.ts`), shown with `~`.
 - A button sends the start preset unless its place gives a `format` (label and an app preset's id, ADR-0043), as
   YouTube's MP4 and MP3 do. Those ids and `media/presets.rs` change together.
-- The overlay also covers YouTube's embedded players (`lib/buttons/overlay.ts`); another site's embed is one more
-  pattern there, sending that video's own page.
+- The overlay (`lib/buttons/overlay.ts`) runs on every site and in every frame, also where a site has its own places:
+  it stays away only from a video whose link a placed button already sends. So a site that changes its markup still has
+  a button.
+- What a video's own page looks like, per site, is `lib/sites/posts.ts`, for the overlay and the sites' places alike. It
+  only turns links on the page into the one to send; whether a page is a video stays the app's call.
 
 ## scrappy-host
 
@@ -61,8 +64,12 @@ Grab view ("Grab all"). A content script adds Download buttons to pages (ADR-003
 
 ## How to add a site's buttons
 
-1. Look at the site's markup in a browser and pick hooks that outlast its class names: roles, `aria-label`s, ids,
-   link shapes (`/status/<id>`).
+Most sites need none: the overlay covers them, sending the video's file or the page. Where it sends the feed instead of
+the post, add the shape of a post's link to `lib/sites/posts.ts` (with a case in its test), if yt-dlp or gallery-dl reads
+such a link. A place of its own is for a site used often:
+
+1. Look at the site's markup in a browser and pick hooks that outlast its class names and are the same in every
+   language: roles, test ids, ids, link shapes (`/status/<id>`), never a label's words.
 2. Add `lib/sites/<site>.ts` exporting a `Site` (its hosts, look, dark mode and `places()`), and list it in
    `lib/sites/index.ts`. A new look goes in `lib/buttons/looks.ts`, measured from the site's own buttons.
 3. Send the item's own link, without playlist or tracking parameters.

@@ -1,32 +1,30 @@
-// Twitch: a Download button after a clip page's Share button, sending the clip's link (ADR-0035).
+// Twitch: a Download button under Share beside a clip, sending the clip's link (ADR-0035, ADR-0049).
 
+import { postLink } from "./posts";
 import type { Site } from "./site";
-import { linkOf } from "./site";
 
 // ── Constants ─────────────────────────────
-/** How far up from Share its row's item can be. */
-const MAX_DEPTH = 6;
+// Twitch names its buttons for its own numbers: the same in every language.
+const SHARE = "[data-a-target='clip-feed-share-button']";
+const MORE = "[data-a-target='clip-feed-more-button']";
 
 // ── Private helpers ───────────────────────
-/** The item in the button row that holds `share`: Share sits a few wrappers deep in it. */
-function rowItem(share: Element): Element {
+/** What holds `share` in the column of buttons, a few wrappers up: the last one without the button below it. */
+function columnItem(share: Element): Element | null {
   let item = share;
-  for (let depth = 0; depth < MAX_DEPTH && item.parentElement; depth++) {
-    if (getComputedStyle(item.parentElement).display.endsWith("flex")) return item;
-    item = item.parentElement;
-  }
-  return share;
+  while (item.parentElement && !item.parentElement.querySelector(MORE)) item = item.parentElement;
+  return item.parentElement && item;
 }
 
 // ── Public API ────────────────────────────
 export const twitch: Site = {
-  look: "twitch",
+  look: "clip",
   covers: (host) => host === "twitch.tv" || host.endsWith(".twitch.tv"),
   dark: () => document.documentElement.classList.contains("tw-root--theme-dark"),
   places: () => {
-    const clip = location.hostname.startsWith("clips.") || location.pathname.includes("/clip/");
-    const share = document.querySelector("button[aria-label^='Share Clip']");
-    if (!clip || !share) return [];
-    return [{ anchor: rowItem(share), put: "after", url: linkOf(location.pathname), title: null }];
+    const share = document.querySelector(SHARE);
+    const anchor = share && columnItem(share);
+    const url = postLink(location.href);
+    return anchor && url ? [{ anchor, put: "after", url, title: null }] : [];
   },
 };

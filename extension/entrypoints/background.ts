@@ -29,13 +29,24 @@ async function knownPage(page: string): Promise<boolean> {
   return reply?.type === "video" || reply?.type === "needsCookies";
 }
 
-/** Sends a button's link to the app: the link it named, else the page when a site reader knows it, else the tab's
- * best stream, else the page itself. */
-async function download(ask: DownloadAsk, tab: Browser.tabs.Tab | undefined, found: Found[]): Promise<Outcome> {
+/** The first of the button's frame and its page that a site reader knows. */
+async function readable(frame: string | undefined, page: string): Promise<string | null> {
+  for (const url of new Set([frame ?? page, page])) {
+    if (/^https?:/.test(url) && (await knownPage(url))) return url;
+  }
+  return null;
+}
+
+/** Sends a button's link to the app: the link it named, else its frame's or its page's when a site reader knows that,
+ * else the tab's best stream, else the page itself. What the page loaded goes with the headers it loaded it with. */
+async function download(ask: DownloadAsk, sender: Browser.runtime.MessageSender, found: Found[]): Promise<Outcome> {
+  const { tab } = sender;
   const page = tab?.url;
+  const frame = sender.frameId ? sender.url : undefined;
   if (!page) return { state: "failed", message: "This page can't be sent." };
-  const stream = ask.url || (await knownPage(page)) ? undefined : bestStream(found);
-  const url = ask.url ?? stream?.url ?? page;
+  const link = ask.url ?? (await readable(frame, page));
+  const stream = link ? found.find((one) => one.url === link) : bestStream(found);
+  const url = link ?? stream?.url ?? page;
   const headers = stream?.headers ?? (url === page ? [] : [{ name: "Referer", value: page }]);
   try {
     const reply = await sendToApp({
@@ -112,7 +123,7 @@ export default defineBackground(() => {
       reply([...(byTab.get(message.tabId)?.values() ?? [])]);
     } else if (message?.type === "download") {
       const found = [...(byTab.get(sender.tab?.id ?? -1)?.values() ?? [])];
-      void download(message, sender.tab, found).then(reply);
+      void download(message, sender, found).then(reply);
       // The answer comes later: keeps the channel open for it.
       return true;
     }

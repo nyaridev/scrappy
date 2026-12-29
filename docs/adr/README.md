@@ -69,20 +69,21 @@ the base; `tools` → `media` → `grab`/`crawl`/`hunt` build on them; `vault` a
 | [0032](0032-grab-scans-with-the-browser-only.md) | Grab scans with the browser only, to a depth (no Fast, no page limit to set) | Accepted |
 | [0033](0033-mirror-pages-first-media-picked-after.md) | A mirror saves its pages first; its images and videos are picked after, with a most video size | Accepted |
 | [0034](0034-preferences.md) | Preferences: subtitles and embedding, names, the start preset and quality, a proxy, each view's starting values, duplicate strictness, yt-dlp's updates | Accepted (default name by site: 0042) |
-| [0035](0035-in-page-download-buttons.md) | In-page Download buttons on YouTube, SoundCloud, X and Twitch clips, and over any page's video | Accepted (embeds, asking first: 0042; MP4 and MP3 on YouTube: 0043) |
+| [0035](0035-in-page-download-buttons.md) | In-page Download buttons on YouTube, SoundCloud, X and Twitch clips, and over any page's video | Accepted (embeds, asking first: 0042; MP4 and MP3 on YouTube: 0043; the overlay on every site, each video's own page: 0049) |
 | [0036](0036-start-with-the-system.md) | Start with the system, minimized | Accepted (in the tray: 0038; the installer's box: 0041; without Tauri's plugin: 0044) |
 | [0037](0037-updates-from-github-releases.md) | Signed updates from GitHub releases; installers only | Accepted (our own updater, same format and key: 0044) |
 | [0038](0038-close-to-the-tray.md) | Close to the tray | Accepted (Rune's tray: 0044; quitting asks: 0045) |
 | [0039](0039-changing-the-library-folder.md) | Changing the library folder: use another, or move it | Accepted |
 | [0040](0040-extension-files-from-the-release.md) | The extension's files from the release for this version | Accepted |
 | [0041](0041-start-with-windows-in-the-installer.md) | Start with Windows in the installer, checked | Accepted (our own installer: 0044) |
-| [0042](0042-extension-reads-the-page-first.md) | The extension reads the page first: the video card, sharing a sign-in, size filters, embeds, videos by site | Accepted |
+| [0042](0042-extension-reads-the-page-first.md) | The extension reads the page first: the video card, sharing a sign-in, size filters, embeds, videos by site | Accepted (embeds: 0049) |
 | [0043](0043-mp4-and-mp3-buttons-on-youtube.md) | MP4 and MP3 buttons on YouTube; a send can name a preset | Accepted |
 | [0044](0044-native-window-on-rune.md) | A native window in Rust, on Rune and iro-ui | Accepted (the player's sound: 0048) |
 | [0045](0045-quitting-asks-and-cleans-up.md) | Quitting asks while something runs, and cleans up | Accepted |
 | [0046](0046-nsfw-check-and-video-tags.md) | Scrappy checks for NSFW files itself and blurs or hides them; videos keep their site's tags | Accepted |
 | [0047](0047-audio-duplicates.md) | The duplicate finder compares audio too, by the sound itself | Accepted |
 | [0048](0048-own-sound-with-speed-that-keeps-the-pitch.md) | Scrappy plays the sound itself, at any speed with its pitch kept | Accepted |
+| [0049](0049-a-button-on-every-video.md) | A Download button on every video, in every frame, sending the video's own page | Accepted |
 
 ## Milestones
 
@@ -145,6 +146,8 @@ the base; `tools` → `media` → `grab`/`crawl`/`hunt` build on them; `vault` a
 - The Download list is kept in `downloads.db` (ADR-0016); gallery-dl profiles don't offer sections yet.
 - The speed limit caps each download, not the total (ADR-0017): a total cap needs a local proxy the tools download
   through. Playlists, channels and profiles show no size before they download.
+- In-page buttons were tried signed out in a headless browser, with a stand-in for the app. X, Reddit, Bluesky, YouTube
+  Music and Vimeo's own page only on copies of their structure: try each once in a real browser.
 - Images sent from the extension don't use remembered sign-ins yet (M6).
 - Linux builds need the Secret Service (`libdbus`) for the vault's key; the workflows install it.
 - Releases are unsigned: Windows SmartScreen and macOS Gatekeeper warn on first start (macOS: right-click → Open).

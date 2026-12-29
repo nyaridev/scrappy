@@ -10,6 +10,8 @@ import type { Look } from "../buttons/looks";
 export interface Place extends Target {
   anchor: Element;
   put: "before" | "after" | "append";
+  /** When it's not the site's usual one. */
+  look?: Look;
 }
 
 /** One supported site. */
