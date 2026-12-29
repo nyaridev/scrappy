@@ -31,4 +31,6 @@ COPYFILE_DISABLE=1 tar -C "$out" -czf release/Scrappy_universal.app.tar.gz Scrap
 mkdir -p "$out/image"
 cp -R "$app" "$out/image/"
 ln -sfn /Applications "$out/image/Applications"
-hdiutil create -volname Scrappy -srcfolder "$out/image" -ov -format UDZO "release/Scrappy_${version}_universal.dmg"
+# Left to itself, hdiutil can guess too little room for the app.
+size=$(($(du -sm "$out/image" | cut -f1) + 100))
+hdiutil create -volname Scrappy -srcfolder "$out/image" -size "${size}m" -ov -format UDZO "release/Scrappy_${version}_universal.dmg"

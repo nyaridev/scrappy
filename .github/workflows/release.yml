@@ -55,7 +55,9 @@ jobs:
       - run: >
           cargo build --locked --release -p scrappy -p scrappy-host --features scrappy/installed
           --target aarch64-apple-darwin --target x86_64-apple-darwin
-      - run: sh scripts/package-mac.sh
+      # A tag that's built again is packed by the script as it is now, not as it was.
+      - run: git fetch --depth 1 origin "$GITHUB_SHA" && git checkout FETCH_HEAD -- scripts/package-mac.sh
+      - run: df -h . && sh scripts/package-mac.sh
       - uses: actions/upload-artifact@v4
         with:
           name: macos
