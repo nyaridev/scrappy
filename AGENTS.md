@@ -41,6 +41,7 @@ Rust builds put their intermediate files in the workspace's `_cache/`; the final
 | `packs/` | Hunt's built-in source packs |
 | `build/` | The icons, the Windows installer, and what the macOS and Linux packages hold |
 | `docs/adr/` | Architecture overview, decisions and milestone tracker |
+| `docs/assets/` | The README's pictures of the app: the `gallery` and `gallery-dark` scenes at 1100x760 |
 | `scripts/` | Checks, the smoke test, packaging, signing, `register-host.mjs` |
 | `assets/brand/` | The README's banners, dark and light, and `icon.svg`, the app icon |
 

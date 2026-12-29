@@ -1,64 +1,89 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/banner-dark.svg" />
-    <img src="assets/brand/banner-light.svg" width="100%" alt="Scrappy — keep videos, images and sites from the web" />
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/banner-dark.png" />
+    <img src="assets/brand/banner-light.png" width="100%" alt="Scrappy: keep videos, images and sites from the web" />
   </picture>
 </p>
 
 <p align="center">
-  <a href="#run"><b>Run</b></a> ·
-  <a href="#extension">Extension</a> ·
-  <a href="AGENTS.md">Agents</a> ·
-  <a href="docs/adr/README.md">Decisions</a>
+  <a href="https://github.com/nyaridev/scrappy/releases/latest"><b>Download</b></a> ·
+  <a href="#install">Install</a> ·
+  <a href="#use">Use</a> ·
+  <a href="#browser-extension">Extension</a> ·
+  <a href="#develop">Develop</a>
 </p>
 
-A desktop app for keeping things from the web, for Windows, macOS and Linux.
+- Scrappy is a desktop app for Windows, macOS and Linux that saves videos, audio, images and whole sites from the web.
+- Everything goes into one folder you pick, as ordinary files, with a gallery to search and play them.
+- A browser extension adds a Download button to videos on YouTube, X, SoundCloud, Twitch and other sites.
+- There's no account and no tracking.
 
-| View | Does |
-|---|---|
-| **Download** | Saves video and audio from YouTube, X, Instagram, Facebook and any other site: one link, a playlist or a profile. |
-| **Grab** | Lists every video, stream, image and file on a page and the pages it links to, to a depth, and saves the ones you pick or all of them as it finds them. |
-| **Scrape** | Mirrors a site to read offline, then lets you pick which of its images and videos to save, or saves one page with everything it needs. |
-| **Hunt** | Finds images by topic across the web. |
-| **Gallery** | Shows everything in the library folder, finds videos by tag, blurs or hides NSFW files, and removes duplicates. |
+For example, paste the link of a YouTube playlist into **Download**. Scrappy lists its videos, you tick the ones you want and
+pick `MP4 (H.264)`, and they land in your library, ready to play in the **Gallery**.
 
-No accounts, no telemetry: everything stays in the library folder you pick.
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/app-dark.png" />
+    <img src="docs/assets/app-light.png" width="100%" alt="The Gallery: saved videos, images and audio with folders, types and tags" />
+  </picture>
+</p>
 
-## Run
+## Install
 
-Needs Rust; the browser extension also needs Node 22.18+ and pnpm.
+1. Download the file for your system from the [latest release](https://github.com/nyaridev/scrappy/releases/latest):
 
-| Launcher | Does |
-|---|---|
-| `start-dev.bat` | Builds and opens the app. |
-| `build.bat` | Builds the Windows installer and the extension into `release\` (needs [NSIS](https://nsis.sourceforge.io)). |
+   | System | File |
+   | --- | --- |
+   | Windows 10 or 11 | `-setup.exe` |
+   | macOS 13 or newer | `.dmg` |
+   | Linux, with a Vulkan or OpenGL driver | `.AppImage` or `.deb` |
 
-Scrappy downloads yt-dlp, Deno, gallery-dl and ffmpeg itself and keeps them up to date.
+2. Open it. The app isn't signed by Microsoft or Apple, so the first time your system asks:
+   - **Windows:** choose **More info**, then **Run anyway**.
+   - **macOS:** allow it in **System Settings → Privacy & Security**.
+3. Choose **Create a library** and pick a folder for everything you save.
+4. Let it download its tools: yt-dlp, Deno, gallery-dl and FFmpeg. Scrappy keeps them up to date.
 
-## Extension
+## Use
 
-For Chrome, Brave, Edge and Firefox. It adds a Download button beside YouTube's, SoundCloud's, X's and Twitch clips'
-own buttons, and over any other video, also in embedded players, which sends it to the app; Scrappy downloads it with
-the start preset and quality from Settings. Its popup lists a page's videos and images to pick from.
+| Page | What it does |
+| --- | --- |
+| **Download** | Saves video and audio from a link: one video, a playlist or a profile |
+| **Grab** | Lists every video, stream, image and file on a page and the pages it links to, and saves the ones you pick |
+| **Scrape** | Copies a site or a single page to read offline, and saves the images and videos you pick from it |
+| **Hunt** | Finds images by topic across the web |
+| **Gallery** | Shows your library. Search it, find videos by tag, remove duplicates, and blur or hide NSFW files |
 
-```bash
-pnpm -C extension build
-```
+## Browser extension
 
-Load `extension/.output/` in the browser as an unpacked extension, then connect it in the app: Settings → Browser
-extension.
+It works in Chrome, Brave, Edge and Firefox. Its button sends a video to the app, and its popup lists a page's videos and
+images to pick from.
+
+**In Chrome, Brave or Edge:**
+
+1. In Scrappy, open **Settings → Browser** and choose **Connect browsers**.
+2. Choose **Download extension**. Scrappy opens the folder it's in.
+3. On your browser's extensions page, turn on **Developer mode**, choose **Load unpacked** and pick that folder.
+
+**In Firefox,** connect the browsers the same way, then load the `-firefox.zip` from the
+[latest release](https://github.com/nyaridev/scrappy/releases/latest) as a temporary add-on. Firefox drops it when it closes,
+so load it again after a restart.
 
 ## Develop
 
-```bash
-pnpm install
-pnpm check
-```
+1. Install [Rust](https://rustup.rs), Node 22.18 or newer, and [pnpm](https://pnpm.io).
+2. Run `pnpm install`.
+3. Run `start-dev.bat` on Windows, or `cargo run -p scrappy`, to build and open the app.
 
-Scrappy is native Rust: `crates/scrappy-core/` does all the work, and `crates/scrappy/` is the window, drawn with
-[Rune](https://github.com/anomalyco/rune) and iro-ui. [AGENTS.md](AGENTS.md) has the commands and layout.
+| Command | What |
+| --- | --- |
+| `pnpm check` | Formats, lints and every test |
+| `pnpm smoke` | Checks the real app out of sight, on Windows |
+| `pnpm -C extension build` | The extension, in `extension/.output/` |
+| `build.bat` | The Windows installer and the extension, in `release/`. Needs [NSIS](https://nsis.sourceforge.io) |
+
+More is in [AGENTS.md](AGENTS.md) and the [decisions](docs/adr/README.md).
 
 ## License
 
-MIT. See [LICENSE](LICENSE). The NSFW check uses a model by Marqo under Apache 2.0:
-see [crates/scrappy-nsfw](crates/scrappy-nsfw/README.md).
+[MIT](LICENSE). The NSFW check uses a [model by Marqo](crates/scrappy-nsfw/README.md) under the Apache License 2.0.
