@@ -8,15 +8,27 @@ name: Release
 on:
   push:
     tags: ["v*"]
+  # Builds a tag that's already pushed, when its own run failed through no fault of the app.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The tag to build
+        required: true
 
 permissions:
   contents: read
 
+env:
+  VERSION: ${{ inputs.tag || github.ref_name }}
+
 jobs:
   windows:
-    runs-on: windows-latest
+    # It has NSIS; `windows-latest` doesn't.
+    runs-on: windows-2022
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.VERSION }}
       - uses: pnpm/action-setup@v4
         with:
           version: 11
@@ -36,6 +48,8 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.VERSION }}
       - run: rustup toolchain install
       - run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
       - run: >
@@ -53,6 +67,8 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.VERSION }}
       - run: rustup toolchain install
       - run: >
           sudo apt-get update && sudo apt-get install -y --no-install-recommends
@@ -85,6 +101,8 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.VERSION }}
       - uses: actions/setup-node@v5
         with:
           node-version: 22
@@ -93,11 +111,11 @@ jobs:
           path: release
           merge-multiple: true
       - name: The tag is Cargo.toml's version
-        run: grep -qx "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml
+        run: grep -qx "version = \"${VERSION#v}\"" Cargo.toml
       - run: node scripts/sign-release.mjs release
         env:
           SIGNING_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           SIGNING_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-      - run: gh release create "$GITHUB_REF_NAME" release/* --draft --verify-tag --title "$GITHUB_REF_NAME" --notes ""
+      - run: gh release create "$VERSION" release/* --draft --verify-tag --title "$VERSION" --notes ""
         env:
           GH_TOKEN: ${{ github.token }}
