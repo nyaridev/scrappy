@@ -1,5 +1,5 @@
-/* Popup layout: a fixed-width column: the name and Grab all, the page's card, the sign-in line, the switch and filter,
-   the rows. Only iro-ui tokens, never raw values. */
+/* Popup layout, as the app's own pages have it: a fixed-width column with the name and Grab all, the page's card, the
+   sign-in line, the switch and filter, and the rows, which alone scroll. Only iro-ui tokens, never raw values. */
 
 body {
   margin: 0;
@@ -8,17 +8,21 @@ body {
   user-select: none;
 }
 
+/* Lower than the 600 pixels a browser gives a popup, or the whole of it would scroll. */
 .popup {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: var(--iro-space-3);
-  align-content: start;
   box-sizing: border-box;
-  width: calc(var(--iro-space-6) * 16);
+  width: calc(var(--iro-space-6) * 14);
   min-height: calc(var(--iro-space-6) * 6);
-  max-height: calc(var(--iro-space-6) * 24);
-  padding: var(--iro-space-3);
-  overflow-y: auto;
+  max-height: calc(var(--iro-space-6) * 18);
+  padding: var(--iro-space-2) var(--iro-space-4) var(--iro-space-4);
   background: var(--iro-bg);
+}
+
+.popup > * {
+  flex: none;
 }
 
 /* The logo and name at the left, Grab all at the right. */
@@ -26,12 +30,13 @@ body {
   display: flex;
   gap: var(--iro-space-2);
   align-items: center;
+  min-height: var(--iro-control-md);
 }
 
 /* The mark's shape, filled with the text's color. */
 .popup-logo {
-  width: var(--iro-space-5);
-  height: var(--iro-space-5);
+  width: var(--iro-space-4);
+  height: var(--iro-space-4);
   background: currentColor;
   mask: url("../../../assets/brand/icon.svg") center / contain no-repeat;
 }
@@ -39,8 +44,13 @@ body {
 .popup-name {
   flex: 1;
   font-family: var(--iro-font-display);
-  font-size: var(--iro-text-base);
-  font-weight: 700;
+  font-size: var(--iro-text-lg);
+  font-weight: 600;
+}
+
+/* A button without an edge gives its own room back: its words end where the card does. */
+.popup-end {
+  margin-right: calc(var(--iro-control-pad-sm) * -1);
 }
 
 .popup-error {
@@ -51,44 +61,51 @@ body {
 }
 
 .popup-spinner {
-  justify-self: center;
+  align-self: center;
   margin-top: var(--iro-space-5);
 }
 
 .rows {
   display: grid;
-  gap: var(--iro-space-1);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+/* A row has room around it for the pointer's gray, so its picture lines up with the card. */
+.popup > .rows-found {
+  flex: 0 1 auto;
+  min-height: 0;
+  margin: calc(var(--iro-space-1) * -1) calc(var(--iro-space-2) * -1) calc(var(--iro-space-2) * -1);
+  overflow-y: auto;
+}
+
 /* Preview, then name over format and size, then the send button. */
 .row {
   display: grid;
-  grid-template-columns: calc(var(--iro-space-6) * 2) minmax(0, 1fr) auto;
+  grid-template-columns: calc(var(--iro-space-6) * 2.5) minmax(0, 1fr) auto;
   gap: var(--iro-space-3);
   align-items: center;
   padding: var(--iro-space-2);
-  border-radius: var(--iro-radius-md);
+  border-radius: var(--iro-radius-lg);
 }
 
-.row:hover {
-  background: var(--iro-surface-2);
+.rows-found .row:hover {
+  background: var(--iro-sunken);
 }
 
 /* The sign-in question, across the whole row under it. */
 .row-ask {
   display: grid;
   grid-column: 1 / -1;
-  gap: var(--iro-space-2);
+  gap: var(--iro-space-3);
   min-width: 0;
   margin: 0;
-  padding: var(--iro-space-2) var(--iro-space-3);
+  padding: var(--iro-space-3);
   border: 0;
-  border-radius: var(--iro-radius-sm);
-  background: var(--iro-surface);
-  font-size: var(--iro-text-xs);
+  border-radius: var(--iro-radius-md);
+  background: var(--iro-sunken);
+  font-size: var(--iro-text-sm);
 }
 
 .row-ask-actions {
@@ -100,10 +117,10 @@ body {
 .row-preview {
   display: grid;
   place-items: center;
-  aspect-ratio: 4 / 3;
-  border-radius: var(--iro-radius-sm);
+  aspect-ratio: 16 / 9;
+  border-radius: var(--iro-radius-md);
   overflow: hidden;
-  background: var(--iro-surface-2);
+  background: var(--iro-sunken);
   color: var(--iro-fg-3);
 }
 
@@ -115,24 +132,24 @@ body {
 
 .row-text {
   display: grid;
-  gap: var(--iro-space-1);
+  gap: calc(var(--iro-space-1) / 2);
   min-width: 0;
 }
 
 .row-name {
   overflow: hidden;
   font-size: var(--iro-text-sm);
-  font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .row-facts {
-  display: flex;
-  gap: var(--iro-space-2);
-  align-items: center;
+  overflow: hidden;
   color: var(--iro-fg-3);
   font-size: var(--iro-text-xs);
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .row-error {
@@ -142,10 +159,12 @@ body {
   user-select: text;
 }
 
+/* As wide as the button it takes the place of. */
 .row-sent {
   display: grid;
   place-items: center;
-  width: calc(var(--iro-space-6) * 1.5);
+  width: var(--iro-control-md);
+  height: var(--iro-control-md);
   color: var(--iro-success);
 }
 
@@ -153,61 +172,80 @@ body {
 .rows-page .row {
   padding: var(--iro-space-3);
   border: 1px solid var(--iro-line);
+  border-radius: var(--iro-radius-xl);
   background: var(--iro-surface);
+}
+
+.rows-page .row-preview {
+  border-radius: calc(var(--iro-radius-xl) - var(--iro-space-2));
 }
 
 .rows-page .row-name {
   display: -webkit-box;
+  font-size: var(--iro-text-base);
+  font-weight: 600;
   white-space: normal;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
 
-/* A page no site reader knows: one small line, sending it is the exception. */
+/* All of them: how many videos a list has comes last. */
+.rows-page .row-facts {
+  white-space: normal;
+}
+
+/* A page no site reader knows: its name over its site, without a card, as sending it is the exception. */
 .rows-page .row[data-compact] {
   grid-template-columns: minmax(0, 1fr) auto;
-  padding: var(--iro-space-2) var(--iro-space-3);
-  border-style: dashed;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
   background: transparent;
 }
 
 .rows-page .row[data-compact] .row-name {
   -webkit-line-clamp: 1;
-  font-weight: 500;
 }
 
-/* The site's sign-in: a key, the site over its state, and the share button. */
+/* The site's sign-in on one line: a key, the site and its state, and the share button. */
 .popup-signin {
   display: flex;
   gap: var(--iro-space-2);
   align-items: center;
-  padding: 0 var(--iro-space-2);
   color: var(--iro-fg-3);
 }
 
 .popup-signin-text {
-  display: grid;
+  display: flex;
   flex: 1;
+  flex-wrap: wrap;
+  column-gap: var(--iro-space-2);
+  align-items: baseline;
   min-width: 0;
+  font-size: var(--iro-text-xs);
 }
 
 .popup-signin-site {
   overflow: hidden;
   color: var(--iro-fg);
-  font-size: var(--iro-text-xs);
-  font-weight: 600;
+  font-size: var(--iro-text-sm);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.popup-signin-state {
-  font-size: var(--iro-text-xs);
+.popup-signin .popup-error {
+  flex-basis: 100%;
 }
 
-/* The Videos / Images switch, with the size filter beside it. */
+/* The Videos / Images switch, with the size filter at the other end. */
 .popup-filters {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  display: flex;
   gap: var(--iro-space-2);
   align-items: center;
+  justify-content: space-between;
+}
+
+.popup-filters > :last-child {
+  flex: none;
+  width: auto;
 }

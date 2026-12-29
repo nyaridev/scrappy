@@ -57,6 +57,7 @@ export function SignInLine({ url }: { url: string }) {
         </span>
       ) : (
         <Button
+          className="popup-end"
           size="sm"
           variant="ghost"
           loading={line.state === "sharing"}

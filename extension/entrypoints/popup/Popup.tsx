@@ -5,8 +5,8 @@
 // the app; when the app needs the site's sign-in, the row asks before any cookie is read.
 
 import { Button, EmptyState, Icon, NativeSelect, Notice, Segmented, Skeleton, Spinner } from "iro-ui";
-import { CheckIcon, ImageIcon, PlayIcon, TargetIcon } from "iro-ui/icons";
-import { useCallback, useEffect, useState } from "react";
+import { CheckIcon, GlobeIcon, ImageIcon, PlayIcon, TargetIcon } from "iro-ui/icons";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { sendToApp } from "../../lib/app";
 import { siteCookies } from "../../lib/cookies";
 import { formatDuration } from "../../lib/format";
@@ -91,15 +91,24 @@ async function lookAt(url: string): Promise<Look> {
   return { state: "page" };
 }
 
-/** The card's badge and facts for what a site reader found. */
-function described(reply: Extract<Reply, { type: "video" }> | null): { badge: string; facts: string[] } {
-  if (!reply) return { badge: "Video", facts: [] };
-  const facts = [reply.channel, reply.duration ? formatDuration(reply.duration) : null];
+/** The card's facts for what a site reader found: what it is, then what's known of it. */
+function described(reply: Extract<Reply, { type: "video" }> | null): string[] {
+  if (!reply) return ["Video"];
+  const facts = [reply.files ? "Files" : reply.count != null ? "List" : "Video", reply.channel];
+  if (reply.duration) facts.push(formatDuration(reply.duration));
   if (reply.count != null) facts.push(`${reply.count} ${reply.files ? "files" : "videos"}`);
-  return {
-    badge: reply.files ? "Files" : reply.count != null ? "List" : "Video",
-    facts: facts.filter(Boolean) as string[],
-  };
+  return facts.filter(Boolean) as string[];
+}
+
+/** The app's mark and name, as its header has them, with what goes at the end. */
+function Head({ children }: { children?: ReactNode }) {
+  return (
+    <div className="popup-head">
+      <span className="popup-logo" />
+      <span className="popup-name">Scrappy</span>
+      {children}
+    </div>
+  );
 }
 
 // ── Public API ────────────────────────────
@@ -121,21 +130,38 @@ export function Popup() {
     if (pageUrl) lookAt(pageUrl).then(setLook);
   }, [pageUrl]);
 
-  if (page.state === "loading") return <Spinner className="popup-spinner" label="Scanning the page" />;
-  if (page.state === "blocked") return <EmptyState title="This page can't be scanned" />;
+  if (page.state === "loading") {
+    return (
+      <>
+        <Head />
+        <Spinner className="popup-spinner" label="Scanning the page" />
+      </>
+    );
+  }
+  if (page.state === "blocked") {
+    return (
+      <>
+        <Head />
+        <EmptyState icon={<Icon icon={GlobeIcon} />} title="This page can't be scanned" />
+      </>
+    );
+  }
   if (page.state === "needsAccess") {
     return (
-      <Notice
-        tone="info"
-        title="Allow access to pages"
-        actions={
-          <Button variant="primary" size="sm" onClick={() => browser.permissions.request(ALL_SITES).then(reload)}>
-            Allow
-          </Button>
-        }
-      >
-        Lets Scrappy list a page's videos and images.
-      </Notice>
+      <>
+        <Head />
+        <Notice
+          tone="info"
+          title="Allow access to pages"
+          actions={
+            <Button variant="primary" size="sm" onClick={() => browser.permissions.request(ALL_SITES).then(reload)}>
+              Allow
+            </Button>
+          }
+        >
+          Lets Scrappy list a page's videos and images.
+        </Notice>
+      </>
     );
   }
 
@@ -194,10 +220,9 @@ export function Popup() {
 
   return (
     <>
-      <div className="popup-head">
-        <span className="popup-logo" />
-        <span className="popup-name">Scrappy</span>
+      <Head>
         <Button
+          className="popup-end"
           size="sm"
           variant="ghost"
           icon={<Icon icon={grabbed?.state === "sent" ? CheckIcon : TargetIcon} />}
@@ -207,7 +232,7 @@ export function Popup() {
         >
           {grabbed?.state === "sent" ? "Opened in Grab" : "Grab all"}
         </Button>
-      </div>
+      </Head>
       {grabbed?.state === "failed" && <span className="popup-error">{grabbed.message}</span>}
       <ul className="rows rows-page" aria-label="This page" aria-busy={look.state === "loading"}>
         {look.state === "loading" ? (
@@ -224,7 +249,7 @@ export function Popup() {
             page
             compact={look.state === "page"}
             title={known?.title ?? page.title}
-            {...(look.state === "known" ? described(known) : {})}
+            facts={look.state === "known" ? described(known) : undefined}
             status={statuses[page.url]}
             onSend={() => void send(pageItem, page.title)}
             onShare={(site, remember) => void send(pageItem, page.title, { site, remember })}
@@ -235,7 +260,6 @@ export function Popup() {
       <SignInLine url={page.url} />
       <div className="popup-filters">
         <Segmented
-          full
           size="sm"
           aria-label="Show"
           value={kind}
@@ -258,7 +282,7 @@ export function Popup() {
           ))}
         </NativeSelect>
       </div>
-      <ul className="rows" aria-label={kind === "video" ? "Videos" : "Images"}>
+      <ul className="rows rows-found" aria-label={kind === "video" ? "Videos" : "Images"}>
         {shown.map((item) => (
           <MediaRow
             key={item.url}
@@ -272,6 +296,7 @@ export function Popup() {
       </ul>
       {shown.length === 0 && (
         <EmptyState
+          icon={<Icon icon={kind === "video" ? PlayIcon : ImageIcon} />}
           title={listed.length > 0 ? "None this size" : kind === "video" ? "No other videos found" : "No images found"}
         />
       )}

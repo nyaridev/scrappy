@@ -85,4 +85,5 @@ One process: the window calls `scrappy-core` directly (ADR-0044). It doesn't dec
 ## Updating iro-ui
 
 Change the tag and Rune's revision together in the root `Cargo.toml` (iro-ui's own `Cargo.toml` names it), and read
-iro-ui's `CHANGELOG.md` first. Never use a path or a branch.
+iro-ui's `CHANGELOG.md` first. The extension's `package.json` takes the same tag, so both look alike. Never use a path or
+a branch.

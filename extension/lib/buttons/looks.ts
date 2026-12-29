@@ -1,6 +1,7 @@
 // Looks: the CSS of an in-page Download button for each site, shaped like that site's own buttons, in its light or
-// dark mode, and of the overlay on any other page's video (ADR-0035). It lives in the button's shadow root, so the page
-// can't restyle it.
+// dark mode, and of the overlay on any other page's video (ADR-0035). The overlay and the tips are Scrappy's own: they
+// have the app's look, with its colors written out, as iro-ui isn't on the page. It lives in the button's shadow root,
+// so the page can't restyle it.
 
 // ── Types ─────────────────────────────────
 /** Which site's buttons it copies; `overlay` floats over a video. */
@@ -23,12 +24,18 @@ svg { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; s
 @keyframes spin { to { transform: rotate(360deg); } }
 .tip {
   position: absolute; bottom: calc(100% + 6px); left: 50%; z-index: 1; width: max-content; max-width: 260px;
-  padding: 6px 8px; border-radius: 6px; background: rgb(20 20 22); color: rgb(240 240 240);
-  font: 500 12px/1.35 system-ui, sans-serif; white-space: normal; transform: translateX(-50%);
+  padding: 4px 8px; border-radius: 8px; border: 1px solid var(--tip-line); background: var(--tip); color: var(--tip-ink);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.08), 0 12px 28px -8px rgb(0 0 0 / 0.24);
+  font: 450 12px/1.5 "Segoe UI Variable Text", system-ui, sans-serif; white-space: normal; transform: translateX(-50%);
   opacity: 0; pointer-events: none; transition: opacity 0.15s;
 }
 :host(:hover) .tip, button:focus-visible + .tip { opacity: 1; }
 `;
+/** The tip's colors: clean's floating surface, its line and its text. */
+const TIP = {
+  light: ":host { --tip: rgb(255 255 255); --tip-line: rgb(237 237 237); --tip-ink: rgb(23 23 23); }",
+  dark: ":host { --tip: rgb(32 32 32); --tip-line: rgb(54 54 54); --tip-ink: rgb(237 237 237); }",
+};
 
 const LOOKS: Record<Look, { light: string; dark: string; shape: string }> = {
   youtube: {
@@ -65,10 +72,12 @@ const LOOKS: Record<Look, { light: string; dark: string; shape: string }> = {
     dark: ":host { --fill: rgb(83 83 95 / 0.38); --hover: rgb(83 83 95 / 0.55); --ink: rgb(239 239 241); }",
   },
   overlay: {
-    shape: `button { height: 32px; padding: 0 12px 0 9px; border-radius: 16px; background: rgb(15 15 18 / 0.78);
-        color: rgb(255 255 255); font: 600 13px system-ui, -apple-system, "Segoe UI", sans-serif;
-        box-shadow: 0 2px 10px rgb(0 0 0 / 0.35); backdrop-filter: blur(8px); }
-      button:hover { background: rgb(15 15 18 / 0.92); }
+    // The app's graphite button, with a thin light edge that keeps it apart from a dark picture.
+    shape: `button { height: 32px; padding: 0 14px 0 12px; border-radius: 16px; background: rgb(51 51 51 / 0.92);
+        color: rgb(255 255 255); font: 500 13px "Segoe UI Variable Text", system-ui, -apple-system, sans-serif;
+        box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14), 0 1px 3px rgb(0 0 0 / 0.3); }
+      button:hover { background: rgb(72 72 72 / 0.96); }
+      svg { width: 16px; height: 16px; }
       .tip { top: calc(100% + 6px); bottom: auto; left: auto; right: 0; transform: none; }`,
     light: "",
     dark: "",
@@ -79,5 +88,5 @@ const LOOKS: Record<Look, { light: string; dark: string; shape: string }> = {
 /** The CSS for one look, light or dark. */
 export function lookCss(look: Look, dark: boolean): string {
   const { shape, light, dark: darkColors } = LOOKS[look];
-  return BASE + shape + (dark ? darkColors : light);
+  return BASE + (dark ? TIP.dark : TIP.light) + shape + (dark ? darkColors : light);
 }

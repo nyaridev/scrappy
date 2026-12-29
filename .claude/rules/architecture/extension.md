@@ -30,6 +30,9 @@ Grab view ("Grab all"). A content script adds Download buttons to pages (ADR-003
 - Whether a page is a video is the app's call (`look`, yt-dlp's site readers without its generic one), never a list
   of sites in the extension. The popup and the overlay's `blob:` videos ask it; a known page is sent as the page,
   not as a stream it loaded.
+- The popup looks as the app does: iro-ui's clean style, light or dark with the browser, facts as gray text and one
+  graphite button. A site's in-page buttons look like that site's own; the overlay and the tips have the app's look, its
+  colors written out in `lib/buttons/looks.ts`. The toolbar's icons are the app's own at their sizes.
 - Sizes in the popup are the response's, else the page's resource timing, else guessed from pixels and length
   (`sizeGuess` in `lib/media.ts`), shown with `~`.
 - A button sends the start preset unless its place gives a `format` (label and an app preset's id, ADR-0043), as

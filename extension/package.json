@@ -15,7 +15,7 @@
     "postinstall": "wxt prepare"
   },
   "dependencies": {
-    "iro-ui": "github:nyaridev/iro-ui#v1.2.0",
+    "iro-ui": "github:nyaridev/iro-ui#v1.1.4&path:/web",
     "react": "^19.2.4",
     "react-dom": "^19.2.4"
   },

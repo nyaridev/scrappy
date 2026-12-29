@@ -3,7 +3,7 @@
 // Download button, or a small "Send page" when no site reader knows it. When the app needs the site's sign-in, the row
 // asks first.
 
-import { Badge, Button, Icon, IconButton, Tooltip } from "iro-ui";
+import { Button, Icon, IconButton, Tooltip } from "iro-ui";
 import { CheckIcon, DownloadIcon, GlobeIcon, ImageIcon, PlayIcon, SendIcon } from "iro-ui/icons";
 import { formatBytes } from "../../lib/format";
 import { type Found, nameOf, sizeGuess } from "../../lib/media";
@@ -17,15 +17,13 @@ export type SendStatus =
   | { state: "failed"; message: string };
 
 // ── Public API ────────────────────────────
-/** One row. `page` marks the row for the page itself, named by `title` with the `badge` and `facts` given;
- * `compact` makes it a small line with "Send page". `onShare` sends again with the site's cookies, for this download
- * only or remembered. */
+/** One row. `page` marks the row for the page itself, named by `title` with the `facts` given; `compact` makes it a
+ * small line with "Send page". `onShare` sends again with the site's cookies, for this download only or remembered. */
 export function MediaRow({
   item,
   page,
   compact,
   title,
-  badge,
   facts: given,
   status,
   onSend,
@@ -36,7 +34,6 @@ export function MediaRow({
   page?: boolean;
   compact?: boolean;
   title?: string;
-  badge?: string;
   facts?: string[];
   status?: SendStatus;
   onSend: () => void;
@@ -45,13 +42,12 @@ export function MediaRow({
 }) {
   const size = sizeGuess(item);
   const facts = given ?? [
-    page ? new URL(item.url).host : null,
+    page ? new URL(item.url).host : item.format,
     item.width && item.height ? `${item.width}×${item.height}` : null,
     size ? `${size.estimated ? "~" : ""}${formatBytes(size.bytes)}` : null,
   ];
   const name = title ?? nameOf(item.url);
   const icon = page ? GlobeIcon : item.kind === "image" ? ImageIcon : PlayIcon;
-  const label = page ? (badge ?? "Page") : item.format;
   return (
     <li className="row" data-status={status?.state} data-compact={compact || undefined}>
       {!compact && (
@@ -63,10 +59,7 @@ export function MediaRow({
         <Tooltip content={item.url}>
           <span className="row-name">{name}</span>
         </Tooltip>
-        <span className="row-facts">
-          {label && <Badge tone={item.kind === "image" ? "info" : "accent"}>{label}</Badge>}
-          {facts.filter(Boolean).join(" · ")}
-        </span>
+        <span className="row-facts">{facts.filter(Boolean).join(" · ")}</span>
         {status?.state === "failed" && <span className="row-error">{status.message}</span>}
       </span>
       {status?.state === "sent" ? (
@@ -76,7 +69,7 @@ export function MediaRow({
       ) : page ? (
         <Button
           size="sm"
-          variant={compact ? "ghost" : "primary"}
+          variant={compact ? "secondary" : "primary"}
           icon={<Icon icon={compact ? SendIcon : DownloadIcon} />}
           loading={status?.state === "sending"}
           disabled={status?.state === "needsSignIn"}
