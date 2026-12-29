@@ -97,7 +97,7 @@ impl Checker {
                 return Ok(());
             }
             let model = model.get_or_insert_with(|| Arc::new(Model::load()));
-            let (start, mut scores) = (Instant::now(), Vec::new());
+            let (start, mut scores, gave_up) = (Instant::now(), Vec::new(), skipped.len());
             for file in &left {
                 // Asked at each file: the answer may have changed while they were listed, or since the last one.
                 if !wanted(settings) {
@@ -113,7 +113,8 @@ impl Checker {
                 }
                 tokio::time::sleep(began.elapsed().min(REST)).await;
             }
-            let still_to_do = left.len() - scores.len();
+            // What was given up on for now isn't waited for.
+            let still_to_do = left.len() - scores.len() - (skipped.len() - gave_up);
             let _writing = self.writing.lock().await;
             // The library may have moved while this waited: it's checked where it is now.
             if settings.library_root().as_ref() == Ok(&root) {
